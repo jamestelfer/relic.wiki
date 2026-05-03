@@ -50,7 +50,7 @@ Durable decisions that apply across all phases:
 - **Chroma strategy**: `WithClasses(true)` — CSS emitted once into `<head>`,
   not inline per token. Two `@media`-scoped rule sets: `github` (default) and
   `github-dark` (dark mode).
-- **CLI framework**: `github.com/urfave/cli/v2`
+- **CLI framework**: `github.com/urfave/cli/v3`
 - **Logging**: `log/slog` with `github.com/charmbracelet/log` as the slog
   handler; all output to stderr. Stdout reserved for `--output -` HTML streaming.
 - **Exit codes**: 0 success · 1 user error (bad flag, file not found) ·
@@ -809,7 +809,7 @@ customisation, `--name` for labelling).
 
 ### Locked decisions (non-negotiable)
 
-- `github.com/urfave/cli/v2` for flag parsing and `--help` generation.
+- `github.com/urfave/cli/v3` for flag parsing and `--help` generation.
 - Flags: `--output` (string, default `""`), `--theme` (string, default
   `"github"`), `--name` (string, default `""`).
 - Exit codes: 0 success · 1 user error (bad flag, file not found) ·
@@ -855,7 +855,7 @@ Render failures exit 2. `--help` describes all flags.
 
 ### Replan triggers
 
-- `urfave/cli/v2` API has changed — run `go doc github.com/urfave/cli/v2`
+- `urfave/cli/v3` API — run `go doc github.com/urfave/cli/v3`
   before implementing.
 
 ---
