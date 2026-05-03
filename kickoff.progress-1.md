@@ -24,5 +24,5 @@
   - [x] i have fully implemented this phase and all acceptance criteria have been met
 - [x] **Phase 11: CLI flags**
   - [x] i have fully implemented this phase and all acceptance criteria have been met
-- [ ] **Phase 12: Interactive session picker**
-  - [ ] i have fully implemented this phase and all acceptance criteria have been met
+- [x] **Phase 12: Interactive session picker**
+  - [x] i have fully implemented this phase and all acceptance criteria have been met
