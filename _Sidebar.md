@@ -1,5 +1,11 @@
 ## Plans
 
+### Gist publishing
+
+- [Plan 1](gist.plan-1)
+- [Prd](gist.prd)
+- [Prompt 1](gist.prompt-1)
+
 ### Initial implementation
 
 - [Plan 1](kickoff.plan-1)
