@@ -4,6 +4,7 @@
 
 - [Plan 1](gist.plan-1)
 - [Prd](gist.prd)
+- [Progress 1](gist.progress-1)
 - [Prompt 1](gist.prompt-1)
 
 ### Initial implementation

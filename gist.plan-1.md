@@ -1,6 +1,6 @@
 # Plan: Publish to Gist
 
-> Source PRD: `plans/publish-to-gist.prd.md`
+> Source PRD: `gist.prd.md`
 
 ## Architectural decisions
 
