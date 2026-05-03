@@ -10,14 +10,14 @@
   - [x] i have fully implemented this phase and all acceptance criteria have been met
 - [x] **Phase 4: TOC and prev/next navigation**
   - [x] i have fully implemented this phase and all acceptance criteria have been met
-- [ ] **Phase 5: J/K keyboard navigation**
-  - [ ] i have fully implemented this phase and all acceptance criteria have been met
-- [ ] **Phase 6: Markdown rendering**
-  - [ ] i have fully implemented this phase and all acceptance criteria have been met
-- [ ] **Phase 7: Error handling**
-  - [ ] i have fully implemented this phase and all acceptance criteria have been met
-- [ ] **Phase 8: tool_use and thinking blocks**
-  - [ ] i have fully implemented this phase and all acceptance criteria have been met
+- [x] **Phase 5: J/K keyboard navigation**
+  - [x] i have fully implemented this phase and all acceptance criteria have been met
+- [x] **Phase 6: Markdown rendering**
+  - [x] i have fully implemented this phase and all acceptance criteria have been met
+- [x] **Phase 7: Error handling**
+  - [x] i have fully implemented this phase and all acceptance criteria have been met
+- [x] **Phase 8: tool_use and thinking blocks**
+  - [x] i have fully implemented this phase and all acceptance criteria have been met
 - [ ] **Phase 9: tool_result and ANSI conversion**
   - [ ] i have fully implemented this phase and all acceptance criteria have been met
 - [ ] **Phase 10: Syntax highlighting and dark mode**

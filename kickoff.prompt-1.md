@@ -3,21 +3,29 @@
 ## Prompt
 
 Implement `relic` phase by phase using strict TDD (one test → one implementation → repeat).
-The plan is at `plans/relic.md` and the PRD is at `plans/prd.md`.
-Phase sign-off is tracked in `plans/progress.md`.
+The plan is at `.wiki-sync/kickoff.plan-1.md` and the PRD is at `.wiki-sync/kickoff.prd.md`.
+Phase sign-off is tracked in `.wiki-sync/kickoff.progress-1.md`.
+
+> **Note:** `plans/` is in `.gitignore` — do **not** create or commit files there.
+> All plan/progress state lives in `.wiki-sync/` and is pushed to the GitHub wiki.
 
 ### Sign-off rules
 
 After completing each phase:
 1. Verify **every acceptance criterion** listed in the plan for that phase — run the specific
    commands given and check outputs match requirements.
-2. Mark the phase complete in `progress.md` yourself (check both boxes).
-3. Do not ask the user for sign-off — it is your responsibility to verify and record it.
-4. If `just verify` fails, fix it before signing off.
+2. Mark the phase complete in `.wiki-sync/kickoff.progress-1.md` yourself (check both boxes).
+3. Sync the wiki:
+   ```
+   cd .wiki-sync && git add -A && git commit -m "progress: phase N complete" && git push && cd ..
+   ```
+4. Do not ask the user for sign-off — it is your responsibility to verify and record it.
+5. If `just verify` fails, fix it before signing off.
 
 ### Stopping rule
 
-If a phase completes with > 100k tokens in context, stop and write current state to `pickup.md`.
+If a phase completes with > 100k tokens in context, stop and write current state to
+`.wiki-sync/pickup.md`, then sync the wiki.
 
 ### Tooling rules
 
@@ -36,10 +44,10 @@ If a phase completes with > 100k tokens in context, stop and write current state
 
 ## Current state
 
-Check `plans/progress.md` for completed phases, then resume at the next unchecked phase in
-`plans/relic.md`.
+Check `.wiki-sync/kickoff.progress-1.md` for completed phases, then resume at the next
+unchecked phase in `.wiki-sync/kickoff.plan-1.md`.
 
 Before writing any code:
-1. Read the next phase section in `plans/relic.md` in full.
+1. Read the next phase section in `.wiki-sync/kickoff.plan-1.md` in full.
 2. Run `just test ./...` to confirm no regressions from prior work.
 3. Write the first failing test, then implement, then repeat.
