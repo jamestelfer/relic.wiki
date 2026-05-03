@@ -24,8 +24,9 @@ After completing each phase:
 
 ### Stopping rule
 
-If a phase completes with > 100k tokens in context, stop and write current state to
-`.wiki-sync/pickup.md`, then sync the wiki.
+If a phase completes with > 100k tokens in context, stop. Update progress, sync the wiki,
+and stop. Only add a note to `.wiki-sync/pickup.md` if there is something the next session
+needs to know that is **not already covered** by the plan or progress file.
 
 ### Tooling rules
 
@@ -33,6 +34,7 @@ If a phase completes with > 100k tokens in context, stop and write current state
 - Use `just <recipe>` directly — mise tools are on PATH after shell restart.
 - All Go commands must run under `GOEXPERIMENT=jsonv2` (the justfile exports this automatically).
 - Never use real `~/.claude/projects/` session files as test fixtures — generate synthetic test data.
+- **Commit after every phase** — do not accumulate multiple phases in one commit.
 
 ### TDD rules (from skill)
 
