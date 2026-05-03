@@ -1,0 +1,28 @@
+# Progress
+
+- [x] **P0: Tooling setup**
+  - [x] i have fully implemented this phase and all acceptance criteria have been met
+- [x] **Phase 1: Tracer bullet — file → unstyled header**
+  - [x] i have fully implemented this phase and all acceptance criteria have been met
+- [x] **Phase 2: Text content — parse and render message bodies**
+  - [x] i have fully implemented this phase and all acceptance criteria have been met
+- [x] **Phase 3: Document structure + timestamps**
+  - [x] i have fully implemented this phase and all acceptance criteria have been met
+- [x] **Phase 4: TOC and prev/next navigation**
+  - [x] i have fully implemented this phase and all acceptance criteria have been met
+- [ ] **Phase 5: J/K keyboard navigation**
+  - [ ] i have fully implemented this phase and all acceptance criteria have been met
+- [ ] **Phase 6: Markdown rendering**
+  - [ ] i have fully implemented this phase and all acceptance criteria have been met
+- [ ] **Phase 7: Error handling**
+  - [ ] i have fully implemented this phase and all acceptance criteria have been met
+- [ ] **Phase 8: tool_use and thinking blocks**
+  - [ ] i have fully implemented this phase and all acceptance criteria have been met
+- [ ] **Phase 9: tool_result and ANSI conversion**
+  - [ ] i have fully implemented this phase and all acceptance criteria have been met
+- [ ] **Phase 10: Syntax highlighting and dark mode**
+  - [ ] i have fully implemented this phase and all acceptance criteria have been met
+- [ ] **Phase 11: CLI flags**
+  - [ ] i have fully implemented this phase and all acceptance criteria have been met
+- [ ] **Phase 12: Interactive session picker**
+  - [ ] i have fully implemented this phase and all acceptance criteria have been met
