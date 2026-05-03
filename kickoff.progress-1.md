@@ -20,8 +20,8 @@
   - [x] i have fully implemented this phase and all acceptance criteria have been met
 - [x] **Phase 9: tool_result and ANSI conversion**
   - [x] i have fully implemented this phase and all acceptance criteria have been met
-- [ ] **Phase 10: Syntax highlighting and dark mode**
-  - [ ] i have fully implemented this phase and all acceptance criteria have been met
+- [x] **Phase 10: Syntax highlighting and dark mode**
+  - [x] i have fully implemented this phase and all acceptance criteria have been met
 - [ ] **Phase 11: CLI flags**
   - [ ] i have fully implemented this phase and all acceptance criteria have been met
 - [ ] **Phase 12: Interactive session picker**
