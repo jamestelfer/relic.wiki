@@ -18,8 +18,8 @@
   - [x] i have fully implemented this phase and all acceptance criteria have been met
 - [x] **Phase 8: tool_use and thinking blocks**
   - [x] i have fully implemented this phase and all acceptance criteria have been met
-- [ ] **Phase 9: tool_result and ANSI conversion**
-  - [ ] i have fully implemented this phase and all acceptance criteria have been met
+- [x] **Phase 9: tool_result and ANSI conversion**
+  - [x] i have fully implemented this phase and all acceptance criteria have been met
 - [ ] **Phase 10: Syntax highlighting and dark mode**
   - [ ] i have fully implemented this phase and all acceptance criteria have been met
 - [ ] **Phase 11: CLI flags**
