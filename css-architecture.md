@@ -116,12 +116,14 @@ details.card.disclosure
     └── content
 ```
 
-Clamp and disclosure are orthogonal. A disclosure card-body can itself use
-the clamp modifier when its content may also overflow — the thinking block
-does exactly this: the `<details>` controls whether reasoning is visible; the
-clamp inside controls how much of it is shown when it is. The compaction
-summary uses disclosure without clamp because its prose content is reliably
-short.
+Clamp and disclosure are orthogonal and should not be combined on the same
+content. The `<details>` element controls whether the content is visible at
+all; once open, the full content is shown. Adding a clamp inside a disclosure
+body would mean the user clicks once to reveal the card and immediately sees a
+truncated view requiring a second interaction to read — two affordances for one
+piece of content. The thinking block currently does this and it is a bug.
+The compaction summary is the correct model: disclosure only, prose body shown
+in full when open.
 
 ---
 
@@ -182,7 +184,7 @@ Every block mapped to its card structure, content type, and collapsibility:
 |---|---|---|---|---|
 | `userText` | `block.conversation` _(is card)_ | `.role` | clamp | prose |
 | `assistantText` | `block.conversation` _(is card)_ | `.role` | clamp | prose |
-| `thinking` | `details.disclosure` | `summary` | clamp | prose |
+| `thinking` | `details.disclosure` | `summary` | direct | prose |
 | `redactedThinking` | none | `.role` | direct | callout |
 | `toolCall` | `.card` | `.card-chrome` | — | — (body delegated to toolBody) |
 | `toolBody` (default) | — | — | clamp | chroma |
@@ -199,7 +201,7 @@ Every block mapped to its card structure, content type, and collapsibility:
 | `image` | `.card` | `.card-chrome` | direct | `<img>` |
 | `compactionSummary` | `details.disclosure` | `summary` | direct | prose |
 | `raw` | `details.disclosure` | `summary` | direct | chroma |
-| `localCommand` | none | none | direct | callout |
+| `localCommand` | `block.slash-cmd` _(is card)_ | `.role` | direct | prose-like |
 | `system (cmd_output)` | none | none | direct | callout |
 | `system (meta)` | none | `.meta-bar` | direct | `<pre>` |
 | `hookInjection` | none | `.meta-bar` | direct | _(label only)_ |
@@ -534,21 +536,17 @@ The chrome is outside `.clamp` — it is never gradient-masked.
 The chrome (dots + label) sits outside `.clamp`. When the output is short, JS
 adds `.is-fit` and hides the toggle; the card still renders correctly.
 
-### Thinking — disclosure with clamp body
+### Thinking — disclosure with direct prose body
 
-Disclosure controls visibility of the reasoning section. Clamp manages overflow
-within it when open. They are independent mechanisms on the same element.
+The disclosure controls whether reasoning is shown. Once open, the full content
+is visible. No clamp is needed — a second expand interaction on top of the
+disclosure toggle would be redundant.
 
 ```html
 <article class="block thinking">
   <details class="card disclosure">
     <summary class="card-chrome">Internal reasoning</summary>
-    <div class="card-body ct-prose clamp">
-      <div class="clamp-body">…rendered markdown…</div>
-      <button class="clamp-toggle" type="button">
-        <span class="label">Show more</span>
-      </button>
-    </div>
+    <div class="card-body ct-prose">…rendered markdown…</div>
   </details>
 </article>
 ```
@@ -599,6 +597,29 @@ the role tag sits inside the card rather than above it).
 The `.role` div serves as an in-card header rather than an above-card chrome.
 The clamp is the card body.
 
+### Slash command: block-as-card
+
+Local commands (`/command args`) are user-initiated inputs and should read as
+such — elevated off the page like conversation turns, not rendered as a flat
+callout panel. The `.block.slash-cmd` element should be the card surface,
+with the role tag and command rendered inside it, mirroring the conversation
+block structure:
+
+```css
+.block.slash-cmd {
+  /* same visual treatment as .block.conversation */
+  background: var(--bg-paper);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--rule-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-1);
+  padding: 18px 24px 20px;
+}
+```
+
+The current `.slash-card` flat panel inside an unstyled block should be
+replaced by this pattern.
+
 ### Callouts: a second envelope family
 
 Several blocks display flat, non-elevated panels without card structure:
@@ -606,7 +627,6 @@ Several blocks display flat, non-elevated panels without card structure:
 | Current class | Block | Character |
 |---|---|---|
 | `.redacted-note` | redacted thinking | sunk |
-| `.slash-card` | local command | sunk |
 | `.cmd-output-body` | system output | sunk |
 | `.err-callout` | parse error | coloured |
 | `.api-error-card` | API error | coloured |
@@ -624,6 +644,8 @@ closes the remaining gap in the taxonomy.
 | Prose typography (×4 contexts) | Accidental divergence confirmed (`.cs-body code`) | **High** |
 | Inline `code` in prose (×6 copies) | Same | **High** |
 | Clamp outside terminal card (×2 blocks) | Chrome clipped by gradient mask | **High** |
+| Clamp inside thinking disclosure (×1) | Two expand interactions for one piece of content | **High** |
+| Slash command not elevated as conversation | Visual inconsistency with other user-initiated blocks | **High** |
 | Eyebrow / mono-uppercase labels (×24) | No divergence yet; large noise | **High** |
 | Elevated card surface (×5) | Clean-up; no divergence | Medium |
 | Per-tool icon attribute selectors (×19) | Readability | Medium |
