@@ -1,7 +1,6 @@
 ## Architecture
 
-- [CSS Audit](css-audit)
-- [CSS Component Taxonomy](css-component-taxonomy)
+- [CSS Architecture](css-architecture)
 
 ## Plans
 
