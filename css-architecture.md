@@ -201,7 +201,7 @@ Every block mapped to its card structure, content type, and collapsibility:
 | `image` | `.card` | `.card-chrome` | direct | `<img>` |
 | `compactionSummary` | `details.disclosure` | `summary` | direct | prose |
 | `raw` | `details.disclosure` | `summary` | direct | chroma |
-| `localCommand` | `block.slash-cmd` _(is card)_ | `.role` | direct | prose-like |
+| `localCommand` | `block.slash-cmd` _(is card)_ | none | direct | custom |
 | `system (cmd_output)` | none | none | direct | callout |
 | `system (meta)` | none | `.meta-bar` | direct | `<pre>` |
 | `hookInjection` | none | `.meta-bar` | direct | _(label only)_ |
@@ -599,26 +599,33 @@ The clamp is the card body.
 
 ### Slash command: block-as-card
 
-Local commands (`/command args`) are user-initiated inputs and should read as
-such — elevated off the page like conversation turns, not rendered as a flat
-callout panel. The `.block.slash-cmd` element should be the card surface,
-with the role tag and command rendered inside it, mirroring the conversation
-block structure:
+The slash command block is structurally close to correct: the content is
+a short, fixed inline row (slash glyph + command name + args) that never
+needs a clamp, and there is no chrome bar. The two problems are both
+inherited from the base `.block` rule:
+
+1. `border-left: 2px solid var(--rule-color)` renders an accent line to
+   the *left of* the inner `.slash-card`, not on it.
+2. `padding-left: 22px` indents the `.slash-card` away from that border.
+
+`.block.conversation` solves this by overriding both properties so the
+block itself becomes the card surface. `.block.slash-cmd` needs the same
+override. The inner `.slash-card` div can then be flattened into the block
+body directly, or kept as a content container with its own padding removed:
 
 ```css
 .block.slash-cmd {
-  /* same visual treatment as .block.conversation */
   background: var(--bg-paper);
   border: 1px solid var(--border);
   border-left: 3px solid var(--rule-color);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-1);
-  padding: 18px 24px 20px;
+  padding: 12px 24px;
 }
 ```
 
-The current `.slash-card` flat panel inside an unstyled block should be
-replaced by this pattern.
+The content inside (`.slash`, `.cmd`, `.args` spans) stays as-is. No clamp
+or disclosure is needed — the command is always a single short line.
 
 ### Callouts: a second envelope family
 
@@ -645,7 +652,7 @@ closes the remaining gap in the taxonomy.
 | Inline `code` in prose (×6 copies) | Same | **High** |
 | Clamp outside terminal card (×2 blocks) | Chrome clipped by gradient mask | **High** |
 | Clamp inside thinking disclosure (×1) | Two expand interactions for one piece of content | **High** |
-| Slash command not elevated as conversation | Visual inconsistency with other user-initiated blocks | **High** |
+| Slash command outer border + indent | `.block` base bleeds through; card not elevated | **High** |
 | Eyebrow / mono-uppercase labels (×24) | No divergence yet; large noise | **High** |
 | Elevated card surface (×5) | Clean-up; no divergence | Medium |
 | Per-tool icon attribute selectors (×19) | Readability | Medium |
