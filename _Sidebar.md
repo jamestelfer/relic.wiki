@@ -1,3 +1,7 @@
+## Architecture
+
+- [CSS Audit](css-audit)
+
 ## Plans
 
 ### Gist publishing
