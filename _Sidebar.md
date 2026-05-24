@@ -6,6 +6,7 @@
 - [Prd](design-system-v2.prd)
 - [Progress 1](design-system-v2.progress-1)
 - [Prompt 1](design-system-v2.prompt-1)
+- [Rnd](design-system-v2.rnd)
 
 ### Gist publishing
 
@@ -27,4 +28,4 @@
 
 ## Research
 
-- [Css architecture.research](css-architecture.research.rnd)
+- [Design system v2](design-system-v2.rnd)
