@@ -1,15 +1,53 @@
-# CSS Architecture
+# Design System v2 — Research & Discovery
 
-> Analysed: `internal/renderer/assets/component.css` (1245 lines),
-> `colors_and_type.css`, `highlight.css`, and `renderer.templ`.  
-> Date: 2026-05-23
+> Analysed: `internal/renderer/assets/component.css` (1483 lines),
+> `colors_and_type.css`, `highlight.css`, `terminal_chrome.css`, `terminal.css`,
+> and `renderer.templ`.  
+> Date: 2026-05-24 (re-run against current branch)
+
+## Intent
+
+The goal is to **preserve the current visual identity** while giving it a
+stable, composable, maintainable base. This is a structural refactor, not a
+redesign. Every primitive proposed here exists to name a shape the current
+stylesheet already produces; the rendered output should be
+visually equivalent to today's, pixel-for-pixel where practical.
+
+Three consequences follow:
+
+- **No new visual decisions.** Padding, type sizes, colours, radii, shadows,
+  and spacing all come from the existing rules. Where rules diverge (e.g.
+  `.cs-body code` using the wrong background), the divergence is corrected to
+  match the dominant pattern, not replaced with a new one.
+- **Visual identity is the regression baseline.** The verification step is
+  side-by-side comparison with the current renderer output. Any unintended
+  visual difference is a bug in the refactor.
+- **Improvement ideas are out of scope.** Opportunities to retune the type
+  scale, rework the colour roles, or restructure the page layout are not part
+  of this work. The objective is composability and maintainability of what
+  already exists.
+
+The two structural bugs that *are* fixed — the clamp wrapping card chrome from
+the outside, and the `:has()` workaround that papers over it — are corrected
+because their current behaviour is itself a visual defect (clipped chrome on
+long terminal output). Fixing them brings the rendered result closer to the
+intended identity, not further from it.
+
+---
 
 The stylesheet has grown organically, one block type at a time. The result is
-significant duplication: 44 occurrences of `font-family: var(--font-mono)`, 24
-`text-transform: uppercase`, five independent copies of the elevated card
-surface, and four separate implementations of markdown prose typography. Each
-new component reaches directly into the design-token layer and reassembles the
-same structures from scratch.
+significant duplication: 46 occurrences of `font-family: var(--font-mono)` in
+`component.css`, 24 `text-transform: uppercase`, six independent copies of the
+elevated card surface, five separate prose content contexts with independently
+specified typography, and five separate inline-code rules. Each new component
+reaches directly into the design-token layer and reassembles the same
+structures from scratch.
+
+`terminal_chrome.css`, `terminal.css`, and `highlight.css` are out of scope.
+They were extracted from `component.css` to make it explicit what the terminal
+shell and Chroma syntax output own. They are stable, scoped outputs of the
+ANSI and Chroma pipelines; this work does not change them or fold them into
+the primitive layer.
 
 The cause is a missing architectural layer between tokens and components.
 Naming that layer — and defining the structural primitives it contains —
@@ -24,12 +62,19 @@ The current file structure implies a two-layer architecture:
 ```
 Layer 0  Design tokens      colors_and_type.css  ← variables, type scale, palette
          (nothing here)
-Layer N  Components         component.css        ← everything lands here
+Layer N  Components         component.css        ← everything assembled here
 ```
 
 `colors_and_type.css` already defines utility classes (`.eyebrow`, `.cataloged`,
 `.mono`, `.display`) intended to be shared. None appear in `component.css`.
 Instead, components bypass them and re-specify their properties directly.
+
+The terminal and syntax-highlight stylesheets (`terminal_chrome.css`,
+`terminal.css`, `highlight.css`) sit alongside `component.css` as scoped
+outputs of the ANSI and Chroma pipelines. They are deliberately separate so
+the ownership boundary is visible: anything inside `.term` or `.chroma` is
+produced by those pipelines and is not redesigned here. The primitive layer
+composes around them, not over them.
 
 A four-layer model describes what the codebase needs:
 
@@ -95,11 +140,27 @@ removes the height cap.
 **The clamp must always live inside the card, on the body section.** It must
 never wrap the card from the outside. When the clamp encloses a `.card-chrome`
 as well as the body, the chrome is subject to the gradient mask and height cap
-— the label and window-dots get clipped. This is a bug in the current
-`toolResultBlock` and `userBashResultBlock`, where `.clamp > .clamp-body >
-.term > .chrome + pre` means the terminal chrome is inside the clamped region.
-The correct structure puts the clamp on the body section only, leaving the
-chrome unconditionally visible.
+— the label and window-dots get clipped.
+
+This is a bug in **three** current block paths:
+
+1. `toolResultBlock` (terminal path): `.clamp > .clamp-body > .term > .chrome + pre` —
+   the `.term .chrome` is inside the clamped region.
+2. `userBashResultBlock`: same structure — `.clamp > .clamp-body > .term > .chrome + pre`.
+3. `toolResultBlock` (non-terminal path): `.clamp > .clamp-body > .result-card > .rc-chrome` —
+   the `.rc-chrome` is also inside the clamped region.
+
+A band of workaround CSS was added to compensate — `.clamp:not(.is-fit):has(.term)`,
+`.clamp:has(.term) .clamp-toggle`, `.clamp:not(.is-fit):has(.result-card)`, and
+`.clamp:has(.result-card) .clamp-toggle` rules that forcibly merge the clamp
+background into the card appearance to mask the visual artefacts. The
+workaround is itself a problem: it couples the generic clamp primitive to two
+specific card variants via `:has()`, every new card variant that needs to be
+clamp-compatible would have to add another `:has()` arm, and the fundamental
+clipping of the chrome is only partially hidden. Moving the clamp inside the
+card onto the body section deletes all of these rules — the chrome sits above
+the clamped region by structure, and the clamp no longer needs to know what
+card it lives in.
 
 ### Disclosure
 
@@ -121,9 +182,13 @@ content. The `<details>` element controls whether the content is visible at
 all; once open, the full content is shown. Adding a clamp inside a disclosure
 body would mean the user clicks once to reveal the card and immediately sees a
 truncated view requiring a second interaction to read — two affordances for one
-piece of content. The thinking block currently does this and it is a bug.
-The compaction summary is the correct model: disclosure only, prose body shown
-in full when open.
+piece of content.
+
+The current production renderer does **not** combine clamp inside thinking
+(the thinking templ emits a direct body, no clamp). Vestiges of clamp support
+remain in the CSS (`.details.thinking .thinking-body:has(.clamp)` rules) from
+an earlier design-system iteration; they are not exercised in production and
+should be removed.
 
 ---
 
@@ -136,8 +201,8 @@ content inside the body is styled; it is applied as a class alongside `.card-bod
 
 Markdown rendered by `renderMarkdown()`. Requires paragraph spacing, heading
 hierarchy, inline code treatment, list margins, and table styles. Currently
-styled four times independently (`.block.assistant .body`, `.plan-body`,
-`.tn-result`, `.cs-body`). A single `.ct-prose` ruleset replaces all four.
+styled in at least five independent contexts (see Finding 4). A single
+`.ct-prose` ruleset replaces all of them.
 
 Used by: `userText`, `assistantText`, `thinking`, `compactionSummary`,
 `taskNotification`, `teammateMessage`, `planBody`.
@@ -160,7 +225,7 @@ classes. The card itself must be the dark variant (`.card--dark`), which sets
 the background, colour scheme, and chrome colours. The body requires no
 additional padding beyond what the `<pre>` provides.
 
-Used by: `toolResultBlock` (normal path), `userBashResultBlock`.
+Used by: `toolResultBlock` (terminal path), `userBashResultBlock`.
 
 ### Custom structured
 
@@ -184,48 +249,54 @@ Every block mapped to its card structure, content type, and collapsibility:
 |---|---|---|---|---|
 | `userText` | `block.conversation` _(is card)_ | `.role` | clamp | prose |
 | `assistantText` | `block.conversation` _(is card)_ | `.role` | clamp | prose |
-| `thinking` | `details.disclosure` | `summary` | direct | prose |
+| `thinking` | `details.thinking` | `summary` | direct | prose |
 | `redactedThinking` | none | `.role` | direct | callout |
-| `toolCall` | `.card` | `.card-chrome` | — | — (body delegated to toolBody) |
-| `toolBody` (default) | — | — | clamp | chroma |
+| `toolCall` | `.tool-card` | `.head` | — | — (body delegated to toolBody) |
+| `toolBody` (default) | — | — | clamp ⚠ wraps tool-card | chroma |
 | `toolBody` (WebSearch/Fetch) | — | — | direct | custom |
 | `toolBody` (TodoWrite) | — | — | direct | custom |
 | `toolBody` (AskUser) | — | — | direct | custom |
 | `toolBody` (Task) | — | — | direct + clamp | custom + prose |
-| `toolBody` (Plan) | — | — | clamp | prose |
+| `toolBody` (Plan) | — | — | clamp on plan-body | prose |
 | `toolBody` (MCP) | — | — | clamp | chroma |
-| `toolResult` | `.card.card--dark` ⚠ | `.card-chrome` | clamp ⚠ outside card | terminal |
-| `taskNotification` | `.card` | `.card-chrome` | direct | prose |
-| `userBashInput` | `.card` | `.card-chrome` | clamp | chroma |
-| `userBashResult` | `.card.card--dark` ⚠ | `.card-chrome` | clamp ⚠ outside card | terminal |
-| `image` | `.card` | `.card-chrome` | direct | `<img>` |
-| `compactionSummary` | `details.disclosure` | `summary` | direct | prose |
-| `raw` | `details.disclosure` | `summary` | direct | chroma |
-| `localCommand` | `block.conversation` | `.role` | direct | custom |
-| `system (cmd_output)` | _(being retired)_ | — | — | — |
+| `toolResult` (terminal) | none ⚠ | none ⚠ | clamp ⚠ wraps `.term` | terminal |
+| `toolResult` (result-card) | `.result-card` ⚠ | `.rc-chrome` ⚠ inside clamp | clamp ⚠ | chroma / custom |
+| `toolResult` (ask enrichment) | none | none | clamp | custom |
+| `taskNotification` (subagent / team / task) | `.result-card` | `.rc-chrome` | direct | prose |
+| `userBashInput` | `.tool-card` | `.head` | clamp | chroma |
+| `userBashResult` | none ⚠ | none ⚠ | clamp ⚠ wraps `.term` | terminal |
+| `image` | `.image-card` | `.image-head` | direct | `<img>` |
+| `compactionSummary` | `details.compact-summary` | `summary` | direct | prose |
+| `raw` | `details.unknown-block` | `summary` | direct | chroma |
+| `slashMerged` | `details.slash-merged` | `summary` | direct | custom |
+| ~~`localCommand`~~ | _retired — folded into `slashMerged`_ | | | |
+| `system (cmd_output)` | none | none | direct | custom (cmd-output-body) |
 | `system (meta)` | none | `.meta-bar` | direct | `<pre>` |
+| `compactionBoundary` | none | none | — | `.meta-separator` (rule) |
 | `hookInjection` | none | `.meta-bar` | direct | _(label only)_ |
 | `requestInterrupted` | none | `.meta-bar` | direct | _(label only)_ |
 | `teammateMessage` | none | `.meta-bar` | clamp | prose |
 | `systemXML` | none | `.meta-bar` | clamp | chroma |
+| `sessionResult` | `.session-result` | none | direct | custom |
 | `error` | none | `.role` | direct | callout |
 | `apiError` | none | none | direct | callout |
 
-⚠ marks the two blocks where the clamp currently wraps the card from outside.
+⚠ marks structural problems: clamp wrapping a card from outside, or a card/chrome
+that has no unified base class.
 
 ---
 
 ## Findings
 
-Seven specific duplication problems. Each maps to a primitive in the
-[proposed layer](#the-proposed-primitive-layer).
+Eight specific duplication problems, updated against the current codebase.
+Each maps to a primitive in the [proposed layer](#the-proposed-primitive-layer).
 
 ### 1 · Design-system utility classes unused
 
 `.eyebrow`, `.cataloged`, `.mono`, `.display`, `.display-i`, and `.ui` are
 defined in `colors_and_type.css` as shared building blocks. None appear in
-`component.css`. The mono-uppercase metadata voice is hand-rolled in **24
-separate rule-sets**, each independently specifying:
+`component.css`. The mono-uppercase metadata voice is hand-rolled in **46
+separate rule-sets** in `component.css`. Each independently specifying:
 
 ```css
 font-family: var(--font-mono);
@@ -239,62 +310,103 @@ text-transform: uppercase;
 
 ### 2 · Five copies of the elevated card surface
 
-Five selectors independently declare the same four properties:
+Five distinct selectors in `component.css` independently declare the elevated
+surface properties (background, border, radius, shadow):
 
-| Selector | `overflow:hidden` | Variation |
-|---|---|---|
-| `.tool-card` | ✓ | — |
-| `.block.conversation` | — | adds accent `border-left` |
-| `.image-card` | ✓ | — |
-| `.task-notif` | ✓ | — |
-| `.session-result` | — | — |
+| Selector | Equivalent role |
+|---|---|
+| `.tool-card` | tool call card |
+| `.block.conversation` | user / assistant card (block-as-card) |
+| `.image-card` | image block |
+| `.session-result` | session result banner |
+| `.result-card` | task notification / non-terminal tool result |
 
-**Resolved by:** the `.card` primitive.
+`.term` (in `terminal_chrome.css`) is the equivalent dark surface but is
+owned by the terminal pipeline and out of scope.
 
-### 3 · Six copies of inline `code` in prose
+**Resolved by:** the `.card` primitive. The terminal card retains its own
+`.term` surface; the primitive layer composes around it, not over it.
+
+### 3 · Five copies of inline `code` in prose
 
 The inline-code treatment — mono, `0.88em`, small padding, `bg-sunk`, 3–4 px
-radius — appears six times. `.cs-body code` uses `var(--bg)` instead of
-`var(--bg-sunk)`; that context renders the same markdown as `.plan-body`, so
-the difference appears accidental.
+radius — appears in five distinct rule blocks:
 
-**Resolved by:** `.ct-prose code` in the prose content-type ruleset. The user
-block's teal-tinted code stays separate as it is genuinely different.
+1. `.block.assistant .body code` + `.block.error .body code` + `details.thinking .preview code` (combined)
+2. `.ask-freetext code`
+3. `.task-prompt code`
+4. `.plan-body code`
+5. `.cs-body code` — uses `var(--bg)` instead of `var(--bg-sunk)`; divergence confirmed
 
-### 4 · Prose typography styled four times independently
+**Resolved by:** `.ct-prose code` in the prose content-type ruleset.
 
-Four contexts receive `renderMarkdown()` output — `.block.assistant .body`,
-`.plan-body`, `.tn-result`, `.cs-body` — but define their own `p`, `li`,
-`code`, and heading rules in isolation. Any change to paragraph spacing must be
-applied in four places. This is the highest latent-divergence risk: spacing
-drift is invisible until it looks wrong.
+### 4 · Prose typography styled in five independent contexts
+
+Five contexts receive `renderMarkdown()` output but define their own `p`, `li`,
+`code`, and heading rules in isolation:
+
+1. `.block.assistant .body` — assistant reply prose
+2. `.plan-body` — plan content
+3. `.cs-body` — compaction summary
+4. `.rc-body` — task notification result (added since original research)
+5. `details.thinking .preview` — reasoning body
+
+Any change to paragraph spacing must be applied in five places.
 
 **Resolved by:** the `.ct-prose` content-type class.
 
-### 5 · Three `<details>` elements copy identical disclosure boilerplate
+### 5 · Four `<details>` elements copy identical disclosure boilerplate
 
-`details.thinking`, `details.compact-summary`, and `details.unknown-block` each
-independently define the triangle-indicator `::before` rule, the
-`-webkit-details-marker` suppression, and the open-state rotation.
+`details.thinking`, `details.compact-summary`, `details.unknown-block`, and
+`details.slash-merged` each independently define the triangle-indicator
+`::before` rule (or a `::border` chevron variant), the
+`-webkit-details-marker` suppression, and the open-state rotation. The
+`details.slash-merged` block was added since the original research; it
+contributes a fourth copy.
 
-**Resolved by:** the `.disclosure` primitive applied to all three `<details>`
+**Resolved by:** the `.disclosure` primitive applied to all four `<details>`
 elements.
 
 ### 6 · Window-chrome dots duplicated
 
-`.term .chrome .dots` and `.tn-dots` produce identical three-dot decorations
-from identical markup. Only the dot colour differs.
+`.term .chrome .dots` (in `terminal_chrome.css`) and `.rc-dots` (in
+`component.css`) produce identical three-dot decorations from identical markup.
+Only the dot colour differs. `.rc-dots` was renamed from `.tn-dots` when the
+task notification block was redesigned.
 
 **Resolved by:** `.window-dots` with `--dot-color`.
 
 ### 7 · Attribute selectors substituting for marker classes
 
-19 `[data-tool="X"]` rules assign icon tints. Tools that share a colour
+18 `[data-tool="X"]` rules assign icon tints. Tools that share a colour
 (Read + Write; Edit + MultiEdit) require separate rules because the grouping is
 not expressed in the markup.
 
-**Resolved by:** semantic classes on the icon element (`icon--file-op`,
-`icon--file-edit`, etc.), reducing 19 rules to ~7.
+**Resolved by:** semantic classes on the icon element (`icon--shell`,
+`icon--file-op`, `icon--file-edit`, etc.), reducing 18 rules to ~7.
+
+### 8 · Three clamp-wraps-card structural bugs (plus the `:has()` workaround)
+
+The clamp element currently wraps entire card structures from outside instead of
+being applied to the card-body section alone. The affected paths are:
+
+- `toolResultBlock` (terminal): `.clamp > .clamp-body > .term > .chrome + pre`
+- `userBashResultBlock`: `.clamp > .clamp-body > .term > .chrome + pre`
+- `toolResultBlock` (non-terminal): `.clamp > .clamp-body > .result-card > .rc-chrome + …`
+
+In all three cases the chrome bar is inside the clamped region and is subject
+to the gradient mask and `max-height` constraint.
+
+A band of workaround CSS using `:has(.term)` and `:has(.result-card)` was
+added to compensate — forcing the clamp background to match the card surface
+and restyling the clamp toggle per card variant. **This workaround is itself
+follow-up debt to remove**, not a fix to preserve. It couples the generic
+clamp primitive to two specific card classes; every new card that needs to be
+clamp-compatible would have to extend the `:has()` chain.
+
+**Resolved by:** moving the clamp to `.card-body.clamp` and placing the chrome
+at `.card-chrome` above it. The chrome then sits above the clamped region by
+structure, and every `:has(.term)` / `:has(.result-card)` rule deletes.
 
 ---
 
@@ -314,25 +426,27 @@ These primitives form Layer 1. Each resolves one or more findings above.
 }
 ```
 
-### `.card--dark` — always-dark terminal variant
+Replaces: `.tool-card`, `.image-card`, `.session-result`, `.result-card`.
 
-```css
-.card--dark {
-  background: var(--bg-terminal);
-  color: var(--fg-on-dark);
-  color-scheme: dark;
-}
-.card--dark .card-chrome {
-  background: #050717;
-  border-bottom-color: #1F2740;
-  color: var(--ink-300);
-}
-```
+### Terminal cards — composed, not replaced
+
+The terminal surface (`.term`, `.term .chrome`, `.term .chrome .dots`,
+`.term pre`) is owned by `terminal_chrome.css` and is out of scope. Terminal
+blocks compose around it: the `article.block` wrapper provides the role tag,
+and the `.term` element is the card. There is no `.card--dark` primitive; the
+terminal shell already encodes that variant.
+
+The one structural change to make is moving the clamp **inside** `.term`,
+onto the `pre` body, so that `.term .chrome` is never inside the clamped
+region. The `.term` markup and styles do not change; only the position of
+`.clamp` relative to `.term` does.
 
 ### `.card-chrome` — sunk flex header bar
 
-Absorbs the `.eyebrow` voice (resolves finding 1) and replaces five differently
-named chrome bars (`.head`, `.chrome`, `.tn-chrome`, `.image-head`, `.meta-bar`).
+Absorbs the `.eyebrow` voice (resolves finding 1) and replaces four differently
+named chrome bars on light cards (`.head`, `.rc-chrome`, `.image-head`,
+`.meta-bar` for card-type blocks). The terminal chrome (`.term .chrome`) is
+out of scope and keeps its own rules.
 
 ```css
 .card-chrome {
@@ -383,6 +497,9 @@ rendered; JS adds `.is-fit` when content fits, hiding the button.
 .card-body.clamp.is-fit .clamp-body { max-height: none; mask-image: none; }
 .card-body.clamp.is-fit .clamp-toggle { display: none; }
 ```
+
+The JS selector that finds the clamp container must change from
+`btn.closest(".clamp")` to `btn.closest(".card-body.clamp")`.
 
 ### `.ct-prose` — markdown prose content type
 
@@ -441,24 +558,17 @@ The card-body acts as a transparent host.
 .ct-code .chroma { background: var(--bg-code); }
 ```
 
-### `.ct-terminal` — terminal output content type
+### Terminal content — owned by `.term pre`
 
-Only used inside `.card--dark`. The `<pre>` inside needs padding; no additional
-background is required as the card sets it.
-
-```css
-.ct-terminal { padding: 0; }      /* override .card-body padding */
-.ct-terminal pre {
-  margin: 0;
-  padding: 16px 18px;
-  white-space: pre;
-  overflow: auto;
-}
-```
+Terminal output styling (`white-space`, `padding`, font) lives inside
+`.term pre` in `terminal_chrome.css`. There is no `.ct-terminal` content-type
+class; the `.term` element is both the surface and the typographic context.
 
 ### `.window-dots` — three-dot window decoration
 
-Resolves finding 6.
+Resolves finding 6 for the light card. The terminal chrome's dots
+(`.term .chrome .dots`) stay where they are — they belong to the terminal
+surface and are out of scope.
 
 ```css
 .window-dots { display: flex; gap: 5px; }
@@ -467,12 +577,18 @@ Resolves finding 6.
   border-radius: 50%;
   background: var(--dot-color, var(--border-strong));
 }
-.card--dark .window-dots { --dot-color: #2C3656; }
 ```
+
+Used by `.result-card` / `taskNotification` chromes (subagents, agent teams,
+and tasks) on the light surface.
 
 ### `.disclosure` — collapsible details/summary
 
-Resolves finding 5.
+Resolves finding 5. Applies to `details.thinking`, `details.compact-summary`,
+`details.unknown-block`, and `details.slash-merged` (the canonical slash form).
+Each keeps its specific summary markup as a Layer 3 composition; the
+open/close mechanics, marker suppression, and chevron rotation come from the
+primitive.
 
 ```css
 .disclosure > summary { list-style: none; cursor: pointer; }
@@ -513,17 +629,21 @@ Resolves finding 5.
 
 The chrome is outside `.clamp` — it is never gradient-masked.
 
-### Terminal result — dark card, chrome unconditionally visible
+### Terminal result — `.term` shell, chrome unconditionally visible
+
+The terminal card uses the existing `.term` shell from `terminal_chrome.css`.
+The clamp moves inside `.term`, onto the `pre`, so that `.term .chrome` is
+always above the clamped region.
 
 ```html
 <article class="block tool-result">
   <div class="role"><span class="tag">tool_result</span></div>
-  <div class="card card--dark">
-    <div class="card-chrome">
-      <div class="window-dots"><span></span><span></span><span></span></div>
-      <span>bash</span>
+  <div class="term">
+    <div class="chrome">
+      <span class="dots"><span></span><span></span><span></span></span>
+      <span class="label">bash</span>
     </div>
-    <div class="card-body ct-terminal clamp">
+    <div class="clamp">
       <div class="clamp-body"><pre>…ANSI output…</pre></div>
       <button class="clamp-toggle" type="button">
         <span class="label">Show more</span>
@@ -534,13 +654,16 @@ The chrome is outside `.clamp` — it is never gradient-masked.
 ```
 
 The chrome (dots + label) sits outside `.clamp`. When the output is short, JS
-adds `.is-fit` and hides the toggle; the card still renders correctly.
+adds `.is-fit` and hides the toggle; the card still renders correctly. The
+`.clamp:has(.term)` workaround rules can be deleted — the clamp lives inside
+`.term` now, so the `.term` surface and chrome are unaffected by the mask.
 
 ### Thinking — disclosure with direct prose body
 
 The disclosure controls whether reasoning is shown. Once open, the full content
-is visible. No clamp is needed — a second expand interaction on top of the
-disclosure toggle would be redundant.
+is visible. No clamp is used — a second expand interaction on top of the
+disclosure toggle would be redundant. The production renderer already does not
+use a clamp inside thinking; any vestigial clamp CSS should be removed.
 
 ```html
 <article class="block thinking">
@@ -597,16 +720,21 @@ the role tag sits inside the card rather than above it).
 The `.role` div serves as an in-card header rather than an above-card chrome.
 The clamp is the card body.
 
-### Slash command: conversation block
+### Slash command: merged is the only form
 
-The slash command block should be registered as a `conversation` block —
-the template emits `class="block conversation slash-cmd"` and inherits all
-conversation card styling with no additional CSS required. The current
-`.block.slash-cmd` CSS override and the separate `.slash-card` inner div
-are both removed.
+Slash commands render as `slashMergedBlock` — a `details.slash-merged`
+disclosure that combines the command and its output in a single collapsible
+row. This is the canonical form going forward.
 
-The paired slash output block is being retired alongside it. Neither will
-carry forward.
+The separate `localCommandBlock` (flat command, no output) and the paired
+standalone command-output block are both retired. Where they still appear in
+the current renderer they are transitional. The new design system models the
+merged form only.
+
+Structurally the merged slash command is a disclosure — `details.disclosure`
+with the summary acting as the card-chrome. The summary contents (the
+`slash`/`cmd`/`args` triplet and the inline `sm-out-peek`) are a Layer 3
+composition; the chevron and open/close mechanics come from `.disclosure`.
 
 ### Callouts: a second envelope family
 
@@ -615,7 +743,7 @@ Several blocks display flat, non-elevated panels without card structure:
 | Current class | Block | Character |
 |---|---|---|
 | `.redacted-note` | redacted thinking | sunk |
-| `.cmd-output-body` | system output | sunk |
+| `.cmd-output-body` | system command output | sunk |
 | `.err-callout` | parse error | coloured |
 | `.api-error-card` | API error | coloured |
 
@@ -629,13 +757,13 @@ closes the remaining gap in the taxonomy.
 
 | Finding | Impact | Priority |
 |---|---|---|
-| Prose typography (×4 contexts) | Accidental divergence confirmed (`.cs-body code`) | **High** |
-| Inline `code` in prose (×6 copies) | Same | **High** |
-| Clamp outside terminal card (×2 blocks) | Chrome clipped by gradient mask | **High** |
-| Clamp inside thinking disclosure (×1) | Two expand interactions for one piece of content | **High** |
-| Slash command outer border + indent | Being retired; successor uses `block conversation` | Low |
-| Eyebrow / mono-uppercase labels (×24) | No divergence yet; large noise | **High** |
-| Elevated card surface (×5) | Clean-up; no divergence | Medium |
-| Per-tool icon attribute selectors (×19) | Readability | Medium |
-| `<details>` disclosure boilerplate (×3) | Clean-up | Low |
-| Window-chrome dots (×2) | Trivial | Low |
+| Clamp wraps card from outside (×3 paths) + `:has()` workaround to delete | Chrome clipped by gradient mask; band-aid CSS to remove | **High** |
+| Prose typography (×5 contexts) | Accidental divergence confirmed (`.cs-body code` uses wrong bg) | **High** |
+| Inline `code` in prose (×5 copies) | Divergence confirmed | **High** |
+| Eyebrow / mono-uppercase labels (×46) | No divergence yet; large noise | **High** |
+| Elevated card surface (×5 light cards) | Clean-up; no divergence | Medium |
+| Per-tool icon attribute selectors (×18) | Readability | Medium |
+| `<details>` disclosure boilerplate (×4) | Clean-up | Low |
+| `localCommand` retired in favour of `slashMerged` | Already in flight | Low |
+| Window-chrome dots on light cards (×1 `.rc-dots`) | Trivial | Low |
+| Vestigial thinking-clamp CSS | Dead code | Low |
