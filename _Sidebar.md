@@ -4,6 +4,8 @@
 
 - [Plan 1](design-system-v2.plan-1)
 - [Prd](design-system-v2.prd)
+- [Progress 1](design-system-v2.progress-1)
+- [Prompt 1](design-system-v2.prompt-1)
 
 ### Gist publishing
 

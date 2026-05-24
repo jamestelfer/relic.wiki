@@ -319,23 +319,27 @@ structural rather than automated.
 
 Done is:
 
-1. `design-system/upd/styles/` contains exactly: `tokens.css`, `primitives.css`,
-   `scaffold.css`, `compositions.css`, `highlight.css`, `terminal.css`.
-2. `design-system/upd/components.html` opens in a browser without errors,
-   displays all structural families with exemplar before specialisation, and
-   shows the HTML source for each entry.
-3. `design-system/upd/transcript.html` opens in a browser and renders a
-   complete multi-turn session. The page layout — rail, session header, turn
-   grouping, footer — is visually identical to `design-system/preview/render.html`.
-   The component HTML inside turns uses the new structure.
-4. In a browser with `prefers-color-scheme: dark`, both files render correctly
-   with dark surfaces throughout, and terminal cards remain visually distinct.
-5. In Chrome devtools, expanding a terminal card's clamp shows the chrome
-   unconditionally — the gradient mask does not touch the chrome bar.
-6. In Chrome devtools, a thinking block has exactly one expand interaction
-   (the `<details>` toggle); opening it shows the full prose body with no
-   secondary clamp toggle.
-7. No `[data-tool]` selector appears in any file under `design-system/upd/styles/`.
+1. `design-system/upd/` contains exactly: `tokens.css`, `primitives.css`,
+   `scaffold.css`, `compositions.css`, `highlight.css`, `terminal.css`,
+   `components.html`, `transcript.html` — all CSS files are at the top level
+   of the directory (no `styles/` subdirectory) so they can be published as a
+   flat multi-file gist and referenced by relative URL from the HTML files.
+2. Publishing `components.html` and all CSS files as a public gist and opening
+   the gisthost preview URL displays all structural families with exemplar
+   before specialisation and shows the HTML source for each entry.
+3. Publishing `transcript.html` and all CSS files as a public gist and opening
+   the gisthost preview URL renders a complete multi-turn session. The page
+   layout — rail, session header, turn grouping, footer — is visually identical
+   to `design-system/preview/render.html`. The component HTML inside turns uses
+   the new structure.
+4. With `prefers-color-scheme: dark` active in the browser, both files render
+   correctly with dark surfaces throughout, and terminal cards remain visually
+   distinct.
+5. Expanding a terminal card's clamp shows the chrome unconditionally — the
+   gradient mask does not touch the chrome bar.
+6. A thinking block has exactly one expand interaction (the `<details>` toggle);
+   opening it shows the full prose body with no secondary clamp toggle.
+7. No `[data-tool]` selector appears in any file under `design-system/upd/`.
 
 ## Out of Scope
 
