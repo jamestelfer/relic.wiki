@@ -5,7 +5,6 @@ Implement the relic design system v2 phase by phase.
 - **Plan**: `.wiki-sync/design-system-v2.plan-1.md`
 - **PRD**: `.wiki-sync/design-system-v2.prd.md`
 - **Research** (read this before starting): `.wiki-sync/css-architecture.research.rnd.md`
-- **Design skill** (tokens, component vocabulary): `design-system/SKILL.md`
 - **Progress**: `.wiki-sync/design-system-v2.progress-1.md`
 - **Output**: `design-system/upd/` — all files at this level, no subdirectories
 
@@ -14,9 +13,6 @@ Implement the relic design system v2 phase by phase.
 Read the research document in full. It defines the primitive layer in detail, maps each
 primitive to the duplication finding it resolves, and includes the correct HTML structure
 for key block types. The PRD describes outcomes; the research doc describes the solution shape.
-
-Also read the design SKILL.md — it documents the design tokens, component vocabulary,
-and visual principles you must carry forward.
 
 ## Source files to copy (do not modify originals)
 
@@ -72,6 +68,5 @@ the next unchecked phase in `.wiki-sync/design-system-v2.plan-1.md`.
 
 Before writing any files:
 1. Read `.wiki-sync/css-architecture.research.rnd.md` in full.
-2. Read `design-system/SKILL.md` in full.
-3. Read the next phase section in the plan in full.
-4. Run the P0 baseline checks to confirm source assets are present.
+2. Read the next phase section in the plan in full.
+3. Run the P0 baseline checks to confirm source assets are present.

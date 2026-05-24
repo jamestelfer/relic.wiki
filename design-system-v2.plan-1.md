@@ -21,6 +21,7 @@ Durable decisions that apply across all phases:
 - **Semantic icon classes** replace `[data-tool]` attribute selectors. Tools sharing a tint share a class (e.g. `icon--shell`, `icon--file-op`, `icon--file-edit`, `icon--web`, `icon--task`).
 - **`components.html` is the authority**: its HTML structure defines what the production renderer must emit when this system is adopted. Each entry shows rendered output and HTML source.
 - **`transcript.html` page structure is frozen**: rail, session header, turn grouping, and footer carry forward from `design-system/preview/render.html`. JS clamp selector updated to `btn.closest(".card-body.clamp")`.
+- **`design-system/SKILL.md` must not be updated until `components.html` is complete** (end of Phase 7). The SKILL.md rewrite is derived from `components.html` as the source of truth — it must not be written speculatively. The v1 vocabulary in the current SKILL.md (old class names, `[data-tool]` references, wrong clamp structure) remains in place until then.
 - **Google Fonts `@import`** in `tokens.css` is the sole permitted external resource.
 
 ## P0 baseline and standard quality gate
@@ -402,10 +403,20 @@ Side-by-side: block inventory table from research doc vs `components.html` entri
 
 - The full `components.html` is now large - verify no CSS selector specificity conflicts have accumulated across all seven phases.
 
+### Additional deliverable: SKILL.md rewrite
+
+Once `components.html` is verified complete and correct, rewrite `design-system/SKILL.md`:
+
+- **Carry forward**: design principles, token listing, don'ts.
+- **Replace entirely**: the component vocabulary section — all v1 class names, `[data-tool]` attribute references, and old clamp structure (`div.clamp > div.clamp-body`) are replaced with v2 equivalents drawn directly from `components.html`.
+- **Source of truth**: derive class names, HTML skeletons, and structural descriptions from `components.html` entries, not from memory or the v1 SKILL.md.
+
+The updated SKILL.md must not reference any v1-only class (`.tool-card`, `.term`, `.slash-card`, `.clamp` as a standalone element, etc.) or any `[data-tool]` pattern.
+
 ### Replan triggers
 
 - A block type in the inventory has no clear family assignment.
-- teammateMessage clamp cannot be expressed within the meta-bar structure without card primitives - may need reclassification.
+- teammateMessage clamp cannot be expressed within the meta-bar structure without card primitives — may need reclassification.
 
 ---
 
@@ -497,4 +508,5 @@ Publish `transcript.html` + all CSS as a gist (`gh gist create --public design-s
 | R25 | 8 | `transcript.html` exercises every family + at least one rep of each block type |
 | R26 | 8 | `transcript.html` page layout reproduces `render.html` |
 | R27 | 2 | No top border on first `.card-body` when no preceding chrome |
-| R28 | 1 | Google Fonts only external resource - enforced in CSS; maintained in HTML |
+| R28 | 1 | Google Fonts only external resource — enforced in CSS; maintained in HTML |
+| SKILL.md | 7 | Rewritten from `components.html` after it is complete; v1 vocabulary fully replaced |
