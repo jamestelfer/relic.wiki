@@ -146,27 +146,108 @@ step.
 19. No `[data-tool]` attribute selector shall appear in any stylesheet of the
     new system.
 
+### Structural Families
+
+Five structural families cover all block types. The family determines the HTML
+skeleton; primitives from Layer 1 compose within it. Every block belongs to
+exactly one family.
+
+**Card** — `article.block` wraps a `.card` div. The card is the elevated
+surface; the block wrapper and card are separate elements. An optional
+`.card-chrome` provides a header bar. One or more `.card-body` sections hold
+content, each optionally clamped.
+
+```
+article.block.<role>
+└── div.card [.card--dark]
+    ├── div.card-chrome          ← optional
+    └── div.card-body[.clamp] .ct-*
+        ├── div.clamp-body       ← when clamped
+        └── button.clamp-toggle ← when clamped
+```
+
+Members: `toolCall`, `toolBody`, `toolResult`, `userBashInput`,
+`userBashResult`, `image`, `taskNotification`.
+
+**Conversation block** — `article.block` is both the block wrapper and the
+card surface; there is no inner `.card` div. The role indicator sits inside the
+block. Used exclusively for the human and assistant voice, where the block *is*
+the elevated enclosure and a left-border rule expresses the role rather than a
+chrome bar.
+
+```
+article.block.conversation.<role>
+├── div.role
+└── div.card-body[.clamp] .ct-*
+    ├── div.clamp-body
+    └── button.clamp-toggle
+```
+
+Members: `userText`, `assistantText`, `localCommand`.
+
+**Disclosure** — A `<details>` element where `<summary>` acts as the chrome
+and the body follows directly. Controls whether content is visible at all:
+open or closed, binary. Never combined with clamp — disclosure already provides
+the single-interaction reveal; adding clamp would require two expand
+interactions for one piece of content.
+
+```
+article.block.<role>
+└── details.card.disclosure
+    ├── summary.card-chrome
+    └── div.card-body .ct-*
+```
+
+Members: `thinking`, `compactionSummary`, `rawBlock`.
+
+**Callout** — A flat, non-elevated panel. No `.card`, no chrome, no body
+sections. A coloured or sunk box for content that needs visual emphasis without
+lifting off the page surface.
+
+```
+article.block.<role>
+└── div.callout [.callout--sunk | .callout--error]
+```
+
+Members: `redactedThinking`, `error`, `apiError`.
+
+**Meta-bar** — A thin ruled strip marking a system-level event. Not a content
+container. Minimal structure: a single bar with a label or short inline
+content. Distinct from callout in intent — a meta-bar marks that something
+happened; a callout holds content to be read.
+
+```
+article.block.<role>
+└── div.meta-bar
+```
+
+Members: `hookInjection`, `requestInterrupted`, `teammateMessage`, `systemXML`,
+`systemMeta`.
+
+20. The design system shall define exactly five structural families: card,
+    conversation block, disclosure, callout, and meta-bar, each with a
+    distinct HTML skeleton as specified above.
+
+21. Every block type shall belong to exactly one structural family.
+
 ### Component Reference (`components.html`)
 
-20. `components.html` shall contain a documented entry for every block type in
+22. `components.html` shall contain a documented entry for every block type in
     the block inventory (all rows of the inventory table from the CSS
     architecture research).
 
-21. When `components.html` introduces a structural family, the canonical family
+23. When `components.html` introduces a structural family, the canonical family
     exemplar shall appear before any specialisation of that family.
 
-22. The structural families shall be: card, disclosure, callout, meta-bar, and
-    conversation block.
-
-23. Each entry in `components.html` shall show the expected rendered output and
+24. Each entry in `components.html` shall show the expected rendered output and
     the corresponding HTML source.
 
 ### Transcript (`transcript.html`)
 
-24. `transcript.html` shall render a complete multi-turn session exercising
+25. `transcript.html` shall render a complete multi-turn session exercising
     every structural family and at least one representative of each block type.
 
-25. `transcript.html` shall reproduce the page layout of
+26. `transcript.html` shall reproduce the page layout of
     `design-system/preview/render.html` — rail, session header, turn
     grouping, and footer — with visually identical appearance. The CSS
     delivery mechanism (linked files vs inline) and the component HTML
@@ -174,10 +255,10 @@ step.
 
 ### General
 
-26. If a block type has no chrome, then the first `.card-body` within that
+27. If a block type has no chrome, then the first `.card-body` within that
     block shall not render a top border separator.
 
-27. The new design system files shall contain no references to external
+28. The new design system files shall contain no references to external
     resources other than Google Fonts.
 
 ## Implementation Decisions
