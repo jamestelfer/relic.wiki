@@ -1,8 +1,8 @@
-## Architecture
-
-- [CSS Architecture](css-architecture)
-
 ## Plans
+
+### design-system-v2
+
+- [Prd](design-system-v2.prd)
 
 ### Gist publishing
 
