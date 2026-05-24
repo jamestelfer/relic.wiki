@@ -17,6 +17,9 @@ Durable decisions that apply across all phases:
 - **`highlight.css` and `terminal.css` are copied verbatim** from `internal/renderer/assets/`. They are colour palettes for classes the Chroma and terminal-to-html pipelines emit (`.chroma .k`, `.term-fg30`, etc.) and are not modified.
 - **`terminal_chrome.css` is deleted, not copied**. Its `.term`, `.term .chrome`, `.term .chrome .dots`, and `.term pre` rules are authored structural CSS that duplicate primitives. They are absorbed into `.card.card--dark`, `.card-chrome` (with a `.card--dark .card-chrome` override in `compositions.css`), `.window-dots`, and `.ct-terminal`.
 - **`.card--dark` is a colour-scheme modifier, not a structural variant**. It sets `color-scheme: dark` and pins surface/border/chrome tokens to their dark values regardless of page theme. The structure (`.card-chrome`, `.card-body`, `.clamp`, `.window-dots`) is identical to a light card.
+- **Disclosure chevron is a primitive responsibility**. `.disclosure > summary::after` supplies a right-aligned, CSS-drawn chevron that rotates on `[open]`. Compositions (Phase 6: thinking, compactSummary, rawBlock, slashMerged) must **not** add their own chevron span (`thinking-chevron`, `cs-chevron`, `ub-chevron`, `sm-chevron` are all retired). The summary content is the composition's responsibility; the chevron is not.
+- **Clamp toggle is normal-flow**, a sibling of `.clamp-body` inside `.card-body.clamp`. It is not absolute-positioned. The mask gradient on `.clamp-body` fades content into whatever background the surrounding `.card-body` inherits (paper for light cards, terminal-dark for dark cards) and the toggle sits below as an edge-to-edge strip with a `border-top` separator.
+- **Conversation clamp escapes the conversation card's inset padding** via a Layer 3 composition override (`.block.conversation > .card-body.clamp { margin: 10px -24px -20px; border-top: 1px solid var(--border); }`). `.block.conversation` has `overflow: hidden` in `scaffold.css` so the card's `border-radius` clips the clamp's square corners.
 - **`.ct-terminal` is a content type**, peer of `.ct-code` and `.ct-prose`. It is the context the verbatim `terminal.css` ANSI palette expects, and only ever appears inside a `.card--dark` card (since `terminal.css` uses `light-dark()` keyed on `color-scheme: dark`).
 - **No `.term` selector** exists in any authored stylesheet. The `.term-fg*` / `.term-bg*` ANSI classes in `terminal.css` are unaffected — they are different identifiers from the deleted `.term` surface selector.
 - **Clamp is a modifier on `.card-body`**: `div.card-body.clamp > div.clamp-body + button.clamp-toggle`. Identical for light and dark cards. Never wraps `.card` from outside.
@@ -91,7 +94,7 @@ Establishes the six-file CSS structure and defines all Layer 1 primitives, inclu
 ### Locked decisions (non-negotiable)
 
 - Six files, exact names: `tokens.css`, `primitives.css`, `scaffold.css`, `compositions.css`, `highlight.css`, `terminal.css`. All placed directly in `design-system/upd/` — no subdirectory.
-- `primitives.css` defines: `.card`, `.card--dark` (colour-scheme modifier), `.card-chrome`, `.card-body`, `.card-body.clamp` (with `.clamp-body` and `.clamp-toggle`), `.disclosure`, `.window-dots`, `.callout` (`.callout--sunk`, `.callout--error`), `.ct-prose`, `.ct-code`, `.ct-terminal`.
+- `primitives.css` defines: `.card`, `.card--dark` (colour-scheme modifier), `.card-chrome`, `.card-body`, `.card-body.clamp` (with `.clamp-body` and `.clamp-toggle`), `.disclosure`, `.window-dots`, `.meta-bar`, `.callout` (`.callout--sunk`, `.callout--error`), `.ct-prose`, `.ct-code`, `.ct-terminal`.
 - `compositions.css` includes the dark-card chrome and window-dots overrides (`.card--dark .card-chrome`, `.card--dark .window-dots`) using only Layer 0 token values.
 - `compositions.css` uses only primitive classes and Layer 0 variables — no raw token values inside primitive rule blocks.
 - No `[data-tool]` selector anywhere.
@@ -383,6 +386,8 @@ Disclosure is the family where the clamp/disclosure orthogonality requirement (R
 
 - Family members (per PRD): `thinking` (Phase 2 exemplar), `compactionSummary`, `rawBlock`, `slashMerged`.
 - No disclosure entry uses `.clamp` on its `.card-body` (R12).
+- No disclosure composition adds its own chevron span. The chevron is supplied by the `.disclosure > summary::after` primitive and rotates on `[open]`. The v1 `thinking-chevron`, `cs-chevron`, `ub-chevron`, and `sm-chevron` spans are retired.
+- `thinking` specialisation: violet (`--role-thinking-*`) tinting on `.card`, `.card-chrome`, and `.ct-prose` body; the in-summary peek text (the previously-named `thinking-peek`) is part of this composition and lives inside the `summary.card-chrome` as a non-chevron child.
 - Specializations appear after the disclosure exemplar (R26).
 - `rawBlock` uses `.ct-code` body (chroma content, shown when details open).
 - `slashMerged` uses a custom body inside the disclosure — it is the sole model for slash commands in the new system (R24).
