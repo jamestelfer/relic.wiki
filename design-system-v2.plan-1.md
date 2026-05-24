@@ -8,6 +8,7 @@
 Durable decisions that apply across all phases:
 
 - **Output location**: `design-system/upd/` — entirely separate from `design-system/`. No files in the parent directory are modified.
+- **Source of truth for visual identity**: the existing `design-system/` directory — chiefly `internal/renderer/assets/component.css` (1483 lines), plus `colors_and_type.css`, `terminal_chrome.css`, and the preview HTML — is the source from which the deduplicated primitive layer is extracted. Every primitive in Layer 1 names a shape these stylesheets already produce; padding, type sizes, colours, radii, shadows, and spacing carry forward unchanged. Where the existing rules diverge (e.g. `.cs-body code` using the wrong background), the divergence is corrected to match the dominant pattern, not replaced with a new value. Agents implementing each phase read the relevant existing rules and absorb them into the matching primitive.
 - **CSS files**: exactly six — `tokens.css`, `primitives.css`, `scaffold.css`, `compositions.css`, `highlight.css`, `terminal.css`. No others. **`terminal_chrome.css` is not present**; its rules fold into the primitive layer.
 - **Flat directory — no `styles/` subdirectory**: all CSS files sit alongside the HTML files directly in `design-system/upd/`. This allows the full set to be published as a flat multi-file gist and referenced by simple relative URL (`<link href="tokens.css">`) from the HTML files.
 - **Visual verification via gist**: the environment is headless. After each phase that produces or updates an HTML file, publish the HTML + all CSS files as a public gist with `gh gist create --public` and view the result at the gisthost preview URL.
@@ -60,10 +61,10 @@ grep -E '\.(tool|assistant|user|thinking|hook|bash|image|task|error|raw|redacted
 ```
 
 **P0 baseline** (run before Phase 1):
+- [ ] `internal/renderer/assets/component.css` exists and is readable — primary source for the deduplicated primitive layer
 - [ ] `design-system/colors_and_type.css` exists and is readable — source for `tokens.css`
 - [ ] `internal/renderer/assets/highlight.css` exists and is readable — copied verbatim
 - [ ] `internal/renderer/assets/terminal.css` exists and is readable — copied verbatim
-- [ ] `internal/renderer/assets/terminal_chrome.css` exists and is readable — **source for absorption**, not copied
 - [ ] `design-system/preview/render.html` exists — page layout reference for `transcript.html`
 
 **Visual verification** (headless — publish as gist, view via gisthost):
