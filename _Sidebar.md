@@ -2,6 +2,7 @@
 
 ### design-system-v2
 
+- [Plan 1](design-system-v2.plan-1)
 - [Prd](design-system-v2.prd)
 
 ### Gist publishing
