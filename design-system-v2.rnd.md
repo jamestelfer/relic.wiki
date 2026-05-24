@@ -43,11 +43,21 @@ specified typography, and five separate inline-code rules. Each new component
 reaches directly into the design-token layer and reassembles the same
 structures from scratch.
 
-`terminal_chrome.css`, `terminal.css`, and `highlight.css` are out of scope.
-They were extracted from `component.css` to make it explicit what the terminal
-shell and Chroma syntax output own. They are stable, scoped outputs of the
-ANSI and Chroma pipelines; this work does not change them or fold them into
-the primitive layer.
+`terminal.css` and `highlight.css` are out of scope and carried forward
+verbatim. They are stable, scoped outputs of the ANSI and Chroma pipelines —
+colour-palette stylesheets keyed to classes that those pipelines emit
+(`.term-fg30`, `.chroma .k`, etc.). The primitive layer composes around them
+by providing content-type classes (`.ct-terminal`, `.ct-code`) that establish
+the context they expect.
+
+`terminal_chrome.css` is **in scope and folds into the primitive layer**. Its
+contents (`.term`, `.term .chrome`, `.term .chrome .dots`, `.term pre`) are
+authored structural CSS — a dark card surface, a chrome bar, window dots, and
+a pre body — that duplicate primitives the rest of the system needs anyway.
+They are absorbed into `.card` + `.card-chrome` + `.window-dots` +
+`.ct-terminal`, under a colour-scheme-pinning modifier (`.card--dark`) that
+forces `color-scheme: dark` and locks surface tokens to their dark values
+regardless of page theme. After absorption, `terminal_chrome.css` is deleted.
 
 The cause is a missing architectural layer between tokens and components.
 Naming that layer — and defining the structural primitives it contains —
@@ -69,12 +79,12 @@ Layer N  Components         component.css        ← everything assembled here
 `.mono`, `.display`) intended to be shared. None appear in `component.css`.
 Instead, components bypass them and re-specify their properties directly.
 
-The terminal and syntax-highlight stylesheets (`terminal_chrome.css`,
-`terminal.css`, `highlight.css`) sit alongside `component.css` as scoped
-outputs of the ANSI and Chroma pipelines. They are deliberately separate so
-the ownership boundary is visible: anything inside `.term` or `.chroma` is
-produced by those pipelines and is not redesigned here. The primitive layer
-composes around them, not over them.
+The syntax-highlight and ANSI-palette stylesheets (`highlight.css`,
+`terminal.css`) sit alongside `component.css` as scoped colour palettes for
+classes emitted by the Chroma and terminal-to-html pipelines. They are
+verbatim outputs and not redesigned here. `terminal_chrome.css`, by
+contrast, is authored structural CSS that duplicates card primitives; it is
+folded into the primitive layer and deleted.
 
 A four-layer model describes what the codebase needs:
 
@@ -321,11 +331,15 @@ surface properties (background, border, radius, shadow):
 | `.session-result` | session result banner |
 | `.result-card` | task notification / non-terminal tool result |
 
-`.term` (in `terminal_chrome.css`) is the equivalent dark surface but is
-owned by the terminal pipeline and out of scope.
+A sixth selector, `.term` (in `terminal_chrome.css`), independently declares
+the equivalent **dark** elevated surface. It uses different colour tokens but
+the same shape (background, border, radius, font-family, overflow).
 
-**Resolved by:** the `.card` primitive. The terminal card retains its own
-`.term` surface; the primitive layer composes around it, not over it.
+**Resolved by:** the `.card` primitive plus a `.card--dark`
+colour-scheme-pinning modifier. `.card--dark` sets `color-scheme: dark` and
+locks surface/border/chrome tokens to their dark values regardless of page
+theme. The `.term` selector and `terminal_chrome.css` are deleted; bash and
+terminal results compose as `.card.card--dark`.
 
 ### 3 · Five copies of inline `code` in prose
 
@@ -374,7 +388,8 @@ elements.
 Only the dot colour differs. `.rc-dots` was renamed from `.tn-dots` when the
 task notification block was redesigned.
 
-**Resolved by:** `.window-dots` with `--dot-color`.
+**Resolved by:** `.window-dots` with `--dot-color`. The dark-card override
+for the dot colour ships as part of `.card--dark .window-dots`.
 
 ### 7 · Attribute selectors substituting for marker classes
 
@@ -405,8 +420,9 @@ clamp primitive to two specific card classes; every new card that needs to be
 clamp-compatible would have to extend the `:has()` chain.
 
 **Resolved by:** moving the clamp to `.card-body.clamp` and placing the chrome
-at `.card-chrome` above it. The chrome then sits above the clamped region by
-structure, and every `:has(.term)` / `:has(.result-card)` rule deletes.
+at `.card-chrome` above it (for both light and dark cards). The chrome then
+sits above the clamped region by structure, and every `:has(.term)` /
+`:has(.result-card)` rule deletes.
 
 ---
 
@@ -426,27 +442,44 @@ These primitives form Layer 1. Each resolves one or more findings above.
 }
 ```
 
-Replaces: `.tool-card`, `.image-card`, `.session-result`, `.result-card`.
+Replaces: `.tool-card`, `.image-card`, `.session-result`, `.result-card`,
+`.term`.
 
-### Terminal cards — composed, not replaced
+### `.card--dark` — colour-scheme-pinning modifier
 
-The terminal surface (`.term`, `.term .chrome`, `.term .chrome .dots`,
-`.term pre`) is owned by `terminal_chrome.css` and is out of scope. Terminal
-blocks compose around it: the `article.block` wrapper provides the role tag,
-and the `.term` element is the card. There is no `.card--dark` primitive; the
-terminal shell already encodes that variant.
+A modifier on `.card` (not a structural variant) that forces the card to
+render in dark colours regardless of page theme. Used by terminal blocks
+(bash result, userBashResult) so that ANSI output, which is rendered by
+`terminal.css` using `light-dark()` against `color-scheme: dark`, resolves to
+its dark palette unconditionally.
 
-The one structural change to make is moving the clamp **inside** `.term`,
-onto the `pre` body, so that `.term .chrome` is never inside the clamped
-region. The `.term` markup and styles do not change; only the position of
-`.clamp` relative to `.term` does.
+```css
+.card--dark {
+  color-scheme: dark;
+  background: var(--bg-terminal);
+  color: var(--fg-on-dark);
+  /* surface/border/chrome tokens pinned to dark values; chrome and
+     window-dots overrides ship as .card--dark .card-chrome and
+     .card--dark .window-dots in compositions.css */
+}
+```
+
+The modifier is purely colour scheme. The structure (`.card-chrome`,
+`.card-body`, `.clamp`, `.window-dots`) is identical to a light card. This
+is what allows the terminal `:has()` workaround to delete: the clamp lives
+on `.card-body` exactly as it does on a light card, with the dark chrome
+sitting above it as a structural sibling.
+
+Replaces: `.term` (deleted) and `terminal_chrome.css` (deleted).
 
 ### `.card-chrome` — sunk flex header bar
 
-Absorbs the `.eyebrow` voice (resolves finding 1) and replaces four differently
-named chrome bars on light cards (`.head`, `.rc-chrome`, `.image-head`,
-`.meta-bar` for card-type blocks). The terminal chrome (`.term .chrome`) is
-out of scope and keeps its own rules.
+Absorbs the `.eyebrow` voice (resolves finding 1) and replaces five
+differently named chrome bars: `.head`, `.rc-chrome`, `.image-head`,
+`.meta-bar` (for card-type blocks), and `.term .chrome`. The dark-card
+override (`.card--dark .card-chrome`) ships in `compositions.css` and supplies
+the darker background / dimmer label colour that `.term .chrome` produces
+today.
 
 ```css
 .card-chrome {
@@ -498,8 +531,11 @@ rendered; JS adds `.is-fit` when content fits, hiding the button.
 .card-body.clamp.is-fit .clamp-toggle { display: none; }
 ```
 
-The JS selector that finds the clamp container must change from
-`btn.closest(".clamp")` to `btn.closest(".card-body.clamp")`.
+The JS selector that finds the clamp container changes from
+`btn.closest(".clamp")` to `btn.closest(".card-body.clamp")`. Because
+terminal cards now use the same `.card-body.clamp` structure as light cards
+(under the `.card--dark` modifier), one selector covers every clamp in the
+system.
 
 ### `.ct-prose` — markdown prose content type
 
@@ -558,17 +594,36 @@ The card-body acts as a transparent host.
 .ct-code .chroma { background: var(--bg-code); }
 ```
 
-### Terminal content — owned by `.term pre`
+### `.ct-terminal` — terminal-to-html content type
 
-Terminal output styling (`white-space`, `padding`, font) lives inside
-`.term pre` in `terminal_chrome.css`. There is no `.ct-terminal` content-type
-class; the `.term` element is both the surface and the typographic context.
+ANSI-converted output rendered by `safeANSI` / `bashEnrichmentHTML`. Peer of
+`.ct-code`: a content-type class on `.card-body` that establishes the
+context the verbatim pipeline palette (`terminal.css`) expects. The body is
+a `<pre>` containing `.term-fg*` / `.term-bg*` spans.
+
+```css
+.ct-terminal { padding: 0; }                  /* pre supplies its own */
+.ct-terminal pre {
+  margin: 0;
+  padding: 16px 18px;
+  white-space: pre;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.65;
+}
+```
+
+`terminal.css` keys off `color-scheme: dark`; that context is supplied by the
+surrounding `.card--dark` modifier. The two are designed together: every
+`.ct-terminal` body lives inside a `.card--dark` card.
 
 ### `.window-dots` — three-dot window decoration
 
-Resolves finding 6 for the light card. The terminal chrome's dots
-(`.term .chrome .dots`) stay where they are — they belong to the terminal
-surface and are out of scope.
+Resolves finding 6 for both light and dark cards. `.rc-dots` and
+`.term .chrome .dots` both delete; light and dark cards use the same
+`.window-dots` primitive, with the dark variant supplying its dot colour via
+`.card--dark .window-dots { --dot-color: …; }`.
 
 ```css
 .window-dots { display: flex; gap: 5px; }
@@ -580,7 +635,8 @@ surface and are out of scope.
 ```
 
 Used by `.result-card` / `taskNotification` chromes (subagents, agent teams,
-and tasks) on the light surface.
+and tasks) on light cards, and by bash/terminal-result chromes on dark cards
+(via `.card--dark .window-dots`).
 
 ### `.disclosure` — collapsible details/summary
 
@@ -629,22 +685,22 @@ primitive.
 
 The chrome is outside `.clamp` — it is never gradient-masked.
 
-### Terminal result — `.term` shell, chrome unconditionally visible
+### Terminal result — dark card, chrome unconditionally visible
 
-The terminal card uses the existing `.term` shell from `terminal_chrome.css`.
-The clamp moves inside `.term`, onto the `pre`, so that `.term .chrome` is
-always above the clamped region.
+A terminal result is a regular `.card` with the `.card--dark` colour-scheme
+modifier. The structure is identical to a light card; only the colour scheme
+is pinned. The clamp sits on `.card-body` exactly as on a light card.
 
 ```html
 <article class="block tool-result">
   <div class="role"><span class="tag">tool_result</span></div>
-  <div class="term">
-    <div class="chrome">
-      <span class="dots"><span></span><span></span><span></span></span>
+  <div class="card card--dark">
+    <div class="card-chrome">
+      <span class="window-dots"><span></span><span></span><span></span></span>
       <span class="label">bash</span>
     </div>
-    <div class="clamp">
-      <div class="clamp-body"><pre>…ANSI output…</pre></div>
+    <div class="card-body ct-terminal clamp">
+      <div class="clamp-body"><pre>…ANSI output with .term-fg* spans…</pre></div>
       <button class="clamp-toggle" type="button">
         <span class="label">Show more</span>
       </button>
@@ -653,10 +709,10 @@ always above the clamped region.
 </article>
 ```
 
-The chrome (dots + label) sits outside `.clamp`. When the output is short, JS
-adds `.is-fit` and hides the toggle; the card still renders correctly. The
-`.clamp:has(.term)` workaround rules can be deleted — the clamp lives inside
-`.term` now, so the `.term` surface and chrome are unaffected by the mask.
+The chrome sits outside `.clamp` by virtue of the standard card structure.
+The `.card--dark` modifier sets `color-scheme: dark`, which is the context
+that the verbatim `terminal.css` palette (`light-dark(...)` calls) keys off.
+All `:has(.term)` and `:has(.result-card)` workaround rules are deleted.
 
 ### Thinking — disclosure with direct prose body
 

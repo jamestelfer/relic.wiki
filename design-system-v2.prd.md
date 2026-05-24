@@ -55,13 +55,21 @@ then composes from those named primitives rather than re-specifying properties
 from raw tokens. The research document defines the exact primitive set and
 maps each primitive to the duplication finding it resolves.
 
-**Scope boundary — the terminal pipeline.** `terminal_chrome.css`,
-`terminal.css`, and `highlight.css` are stable, scoped outputs of the ANSI and
-Chroma pipelines. They are carried forward verbatim and are not folded into
-the primitive layer. The terminal surface (`.term`) is owned by
-`terminal_chrome.css`; the primitive layer composes around it, not over it.
-There is no `.card--dark` primitive and no `.ct-terminal` content-type class —
-`.term` is both the surface and the typographic context for terminal output.
+`terminal.css` and `highlight.css` are out of scope and carried forward
+verbatim. They are stable, scoped outputs of the ANSI and Chroma pipelines —
+colour-palette stylesheets keyed to classes that those pipelines emit
+(`.term-fg30`, `.chroma .k`, etc.). The primitive layer composes around them
+by providing content-type classes (`.ct-terminal`, `.ct-code`) that establish
+the context they expect.
+
+`terminal_chrome.css` is **in scope and folds into the primitive layer**. Its
+contents (`.term`, `.term .chrome`, `.term .chrome .dots`, `.term pre`) are
+authored structural CSS — a dark card surface, a chrome bar, window dots, and
+a pre body — that duplicate primitives the rest of the system needs anyway.
+They are absorbed into `.card` + `.card-chrome` + `.window-dots` +
+`.ct-terminal`, under a colour-scheme-pinning modifier (`.card--dark`) that
+forces `color-scheme: dark` and locks surface tokens to their dark values
+regardless of page theme. After absorption, `terminal_chrome.css` is deleted.
 
 **Intent — preserve the visual identity.** This is a structural refactor, not
 a redesign. Every primitive names a shape the current stylesheet already
@@ -83,7 +91,8 @@ Alongside the CSS, two static HTML files define the component system:
   component HTML and CSS, exercising every structural family end-to-end.
 
 The new system also corrects the three known structural clamp bugs identified
-in the research document, deletes the `:has()` workaround band, and replaces
+in the research document, deletes the `:has()` workaround band (by moving the clamp onto `.card-body`
+for every card, light or dark), deletes `terminal_chrome.css`, and replaces
 `[data-tool]` attribute selectors with semantic icon classes.
 
 This work is entirely within `design-system/upd/`. It is independent of the
@@ -102,10 +111,12 @@ step.
    (colour, typography, spacing, radius, shadow).
 
 3. `primitives.css` shall define the structural building blocks: `.card`,
+   `.card--dark` (a colour-scheme-pinning modifier that forces
+   `color-scheme: dark` and locks surface tokens to their dark values),
    `.card-chrome`, `.card-body`, the clamp modifier on `.card-body`,
    `.disclosure`, `.window-dots`, `.callout` (with `.callout--sunk` and
-   `.callout--error` modifiers), and the prose and code content-type classes
-   (`.ct-prose`, `.ct-code`).
+   `.callout--error` modifiers), and the prose, code, and terminal
+   content-type classes (`.ct-prose`, `.ct-code`, `.ct-terminal`).
 
 4. `scaffold.css` shall define the block wrapper structure: `article.block`,
    `.role`, and turn-level layout.
@@ -115,31 +126,34 @@ step.
    headings), and any block-specific rules that cannot be expressed through
    primitives alone.
 
-6. `highlight.css`, `terminal.css`, and `terminal_chrome.css` shall be carried
-   forward verbatim into `design-system/upd/`; they are out of scope for
-   restructuring.
+6. `highlight.css` and `terminal.css` shall be carried forward verbatim into
+   `design-system/upd/`; they are colour palettes for pipeline-emitted classes
+   and are out of scope for restructuring. `terminal_chrome.css` shall **not**
+   be carried forward — its rules are folded into the primitive layer and
+   the file is deleted.
 
 ### Card Anatomy
 
-7. The `.card` primitive shall be the sole elevated light surface used by all
-   non-terminal card-based blocks; no block shall independently re-specify the
-   card surface properties (background, border, radius, shadow). The terminal
-   `.term` surface is exempt — it is the dark equivalent owned by
-   `terminal_chrome.css`.
+7. The `.card` primitive shall be the sole elevated surface used by all
+   card-based blocks (light and dark); no block shall independently re-specify
+   the card surface properties (background, border, radius, shadow). Dark
+   cards (bash result, userBashResult) compose as `.card.card--dark` where
+   the `.card--dark` modifier pins the colour scheme; the structure is
+   identical to a light card.
 
 8. The `.card-chrome` primitive shall carry the eyebrow typographic voice
    (monospace, eyebrow size, `var(--tracking-wide)`, uppercase where used) as
-   a base style; no block outside `.card-chrome` shall hand-roll this voice
-   from raw tokens. The terminal `.term .chrome` is exempt and remains owned
-   by `terminal_chrome.css`.
+   a base style; no block shall hand-roll this voice from raw tokens.
+   Dark-card chrome overrides (background, label colour) ship in
+   `compositions.css` as `.card--dark .card-chrome` and use only Layer 0
+   token values.
 
-9. The clamp modifier shall be applied to `.card-body` only (and, for terminal
-   blocks, to the body container inside `.term`); it shall never wrap a card
-   from the outside.
+9. The clamp modifier shall be applied to `.card-body` only; it shall never
+   wrap a card from the outside. This holds for both light and dark cards.
 
-10. If a terminal block uses the clamp, then the clamp shall sit inside
-    `.term` such that `.term .chrome` is never subject to the gradient mask
-    or `max-height` constraint.
+10. If a dark (terminal) card uses the clamp, then the clamp shall sit on
+    `.card-body` such that `.card-chrome` is never subject to the gradient
+    mask or `max-height` constraint.
 
 11. If a non-terminal card block uses the clamp, then the clamp shall sit on
     `.card-body` such that `.card-chrome` is never subject to the gradient
@@ -167,17 +181,20 @@ step.
 16. All blocks that render Chroma syntax-highlighted output shall use
     `.ct-code` as their content-type class on the `.card-body`.
 
-17. Terminal output shall be rendered inside the `.term` shell from
-    `terminal_chrome.css`; the `.term pre` rules in that file own the
-    terminal typographic context. No `.ct-terminal` class shall exist.
+17. Terminal-to-html output (ANSI) shall use `.ct-terminal` as its content-type
+    class on `.card-body`. The `.ct-terminal` body shall live inside a
+    `.card.card--dark` card so that the verbatim `terminal.css` palette
+    (which uses `light-dark()` keyed on `color-scheme: dark`) resolves to its
+    dark variants. No `.term` selector shall exist in any authored stylesheet.
 
 ### Dark Mode
 
 18. While `prefers-color-scheme: dark` is active, the system shall apply
     dark-mode token overrides to all surfaces, text colours, and borders.
 
-19. While `prefers-color-scheme: dark` is active, the terminal `.term` surface
-    shall remain visually distinct from the surrounding dark page surface.
+19. While `prefers-color-scheme: dark` is active, the `.card.card--dark`
+    surface (bash result, userBashResult) shall remain visually distinct from
+    the surrounding dark page surface.
 
 ### Icon Tints
 
@@ -191,42 +208,31 @@ step.
 
 ### Structural Families
 
-Six structural families cover all block types. The family determines the HTML
+Five structural families cover all block types. The family determines the HTML
 skeleton; primitives from Layer 1 compose within it. Every block belongs to
 exactly one family.
 
 **Card** — `article.block` wraps a `.card` div. The card is the elevated
-light surface; the block wrapper and card are separate elements. An optional
-`.card-chrome` provides a header bar. One or more `.card-body` sections hold
-content, each optionally clamped.
+surface (light by default, or dark with the `.card--dark` modifier); the
+block wrapper and card are separate elements. An optional `.card-chrome`
+provides a header bar. One or more `.card-body` sections hold content, each
+optionally clamped.
 
 ```
 article.block.<role>
-└── div.card
+└── div.card[.card--dark]
     ├── div.card-chrome          ← optional
     └── div.card-body[.clamp] .ct-*
         ├── div.clamp-body       ← when clamped
         └── button.clamp-toggle  ← when clamped
 ```
 
-Members: `toolCall`, `toolBody`, non-terminal `toolResult` (`.result-card`),
-`userBashInput`, `image`, `taskNotification`, `sessionResult`.
+Light members: `toolCall`, `toolBody`, non-terminal `toolResult`
+(`.result-card`), `userBashInput`, `image`, `taskNotification`,
+`sessionResult`.
 
-**Terminal card** — `article.block` wraps a `.term` div (the dark surface
-owned by `terminal_chrome.css`). The clamp, when used, lives inside `.term`
-on the `pre` body container; `.term .chrome` always sits above it.
-
-```
-article.block.<role>
-└── div.term
-    ├── div.chrome               ← terminal_chrome.css
-    └── div.clamp                ← optional; wraps pre when content may overflow
-        ├── div.clamp-body
-        │   └── pre              ← ANSI output
-        └── button.clamp-toggle
-```
-
-Members: `toolResult` (terminal path), `userBashResult`.
+Dark members (use `.card--dark` + `.ct-terminal` body): `toolResult` (terminal
+path), `userBashResult`.
 
 **Conversation block** — `article.block` is both the block wrapper and the
 card surface; there is no inner `.card` div. The role indicator sits inside
@@ -281,9 +287,10 @@ article.block.<role>
 Members: `hookInjection`, `requestInterrupted`, `teammateMessage`,
 `systemXML`, `system (meta)`, `compactionBoundary`.
 
-22. The design system shall define exactly six structural families: card,
-    terminal card, conversation block, disclosure, callout, and meta-bar,
-    each with a distinct HTML skeleton as specified above.
+22. The design system shall define exactly five structural families: card
+    (with light and dark colour-scheme variants), conversation block,
+    disclosure, callout, and meta-bar, each with a distinct HTML skeleton as
+    specified above.
 
 23. Every block type in the inventory shall belong to exactly one structural
     family.
@@ -336,24 +343,39 @@ through primitive classes and Layer 0 variables.
 **`tokens.css` is a copy, not a symlink.** The new system is self-contained;
 it does not reference the parent `design-system/` directory.
 
-**`highlight.css`, `terminal.css`, and `terminal_chrome.css` are copied
-verbatim.** They are stable, well-tested outputs of the Chroma and ANSI
-pipelines. Changing them is out of scope. The primitive layer composes around
-`.term`; it does not replace it. There is no `.card--dark` primitive.
+**`highlight.css` and `terminal.css` are copied verbatim.** They are colour
+palettes for pipeline-emitted classes (`.chroma .k`, `.term-fg30`, etc.) and
+are stable outputs of the Chroma and terminal-to-html pipelines. The new
+system supplies the contexts they expect: `.ct-code` for Chroma output, and
+`.ct-terminal` inside `.card--dark` for ANSI output (the `.card--dark`
+modifier provides the `color-scheme: dark` that `terminal.css`'s
+`light-dark()` calls key off).
+
+**`terminal_chrome.css` is folded into the primitive layer and deleted.** Its
+rules (`.term` surface, `.term .chrome`, `.term .chrome .dots`, `.term pre`)
+are authored structural CSS that duplicate primitives. They are absorbed
+into `.card.card--dark`, `.card-chrome` (with a `.card--dark .card-chrome`
+override in `compositions.css`), `.window-dots`, and `.ct-terminal`.
+
+**`.card--dark` is a colour-scheme modifier, not a structural variant.** It
+sets `color-scheme: dark` and pins surface/border/chrome tokens to their
+dark values regardless of page theme. The structure (`.card-chrome`,
+`.card-body`, `.clamp`, `.window-dots`) is identical to a light card. This
+is what allows the existing `:has(.term)` workaround to delete: dark cards
+share the same clamp structure as light cards.
 
 **`components.html` is the authority, not a prototype.** Its HTML structure
 defines what the production renderer must emit when this system is adopted.
 Comments in the file should be explicit about the required class combinations
 for each block type.
 
-**Clamp is a modifier, not a wrapper element.** For non-terminal cards the
-structure is `div.card-body.clamp > div.clamp-body + button.clamp-toggle`.
-For terminal cards the clamp lives inside `.term` as
-`div.clamp > div.clamp-body > pre`, alongside `div.chrome`. The toggle is
-always in the DOM; JS adds `.is-fit` when content fits and `.is-open` when
-the user expands. The JS selector that finds the clamp container must be
-generalised from `btn.closest(".clamp")` so that it matches both
-`.card-body.clamp` and the in-`.term` `.clamp` container.
+**Clamp is a modifier, not a wrapper element.** For all cards (light and
+dark) the structure is `div.card-body.clamp > div.clamp-body +
+button.clamp-toggle`. The toggle is always in the DOM; JS adds `.is-fit`
+when content fits and `.is-open` when the user expands. The JS selector
+changes from `btn.closest(".clamp")` to `btn.closest(".card-body.clamp")`;
+because dark cards share the same clamp structure as light cards, one
+selector covers every clamp in the system.
 
 **The `:has()` workaround band is deleted.** Rules of the form
 `.clamp:not(.is-fit):has(.term) { … }`,
@@ -378,10 +400,9 @@ visual treatment share a class. The mapping (e.g. Read + Write →
 `icon--file-op`, Edit + MultiEdit → `icon--file-edit`) is defined once in
 `compositions.css`, collapsing ~18 `[data-tool]` rules to ~7 semantic ones.
 
-**`.window-dots` covers light cards only.** The terminal chrome's dots
-(`.term .chrome .dots`) stay in `terminal_chrome.css` because they belong to
-the terminal surface. `.window-dots` (with a `--dot-color` custom property)
-replaces the `.rc-dots` rule on the `result-card` chrome.
+**`.window-dots` covers both light and dark cards.** `.rc-dots` and
+`.term .chrome .dots` both delete; the dark-card dot colour is supplied via
+`.card--dark .window-dots { --dot-color: …; }` in `compositions.css`.
 
 **`transcript.html` page structure is frozen.** The rail, session header,
 turn grouping, and footer carry forward from `render.html`. This PRD's scope
@@ -418,10 +439,11 @@ Done is:
 
 1. `design-system/upd/` contains exactly: `tokens.css`, `primitives.css`,
    `scaffold.css`, `compositions.css`, `highlight.css`, `terminal.css`,
-   `terminal_chrome.css`, `components.html`, `transcript.html` — all files
-   at the top level of the directory (no subdirectories) so they can be
-   published as a flat multi-file gist and referenced by relative URL from
-   the HTML files.
+   `components.html`, `transcript.html` — all files at the top level of the
+   directory (no subdirectories) so they can be published as a flat
+   multi-file gist and referenced by relative URL from the HTML files.
+   `terminal_chrome.css` is **not** present — its rules have been folded into
+   the primitive layer.
 
 2. Publishing `components.html` together with all CSS files as a public gist
    and opening the gisthost preview URL displays every structural family with
@@ -435,12 +457,14 @@ Done is:
    component HTML inside turns uses the new structure.
 
 4. With `prefers-color-scheme: dark` active in the browser, both files render
-   correctly with dark surfaces throughout, and terminal `.term` cards
-   remain visually distinct from the surrounding page.
+   correctly with dark surfaces throughout, and `.card.card--dark` cards
+   (bash result, userBashResult) remain visually distinct from the
+   surrounding page.
 
-5. Expanding the clamp on a terminal `toolResult`, a `userBashResult`, and a
-   non-terminal `result-card` (`toolResult` or `taskNotification`) shows the
-   chrome unconditionally — the gradient mask never touches the chrome bar.
+5. Expanding the clamp on a terminal `toolResult` (`.card.card--dark`), a
+   `userBashResult`, and a non-terminal `result-card` (`toolResult` or
+   `taskNotification`) shows the chrome unconditionally — the gradient mask
+   never touches the chrome bar.
 
 6. A thinking block has exactly one expand interaction (the `<details>`
    toggle); opening it shows the full prose body with no secondary clamp
@@ -450,6 +474,9 @@ Done is:
    - `\[data-tool` in any `.css` file
    - `:has\(\.term\)` in any `.css` file
    - `:has\(\.result-card\)` in any `.css` file
+   - `\.term\b` in any `.css` file (the `.term` surface selector is deleted;
+     `terminal.css`'s `.term-fg*` / `.term-bg*` ANSI classes are unaffected)
+   - `terminal_chrome\.css` in any file (the file is deleted)
    - Block-class selectors (`\.tool`, `\.assistant`, `\.user`, `\.thinking`,
      `\.hook`, `\.bash`, `\.image`, `\.task`, `\.error`, `\.raw`,
      `\.redacted`, `\.compaction`, `\.api`, `\.system`, `\.local`,
@@ -468,13 +495,12 @@ Done is:
 - Print CSS (`@media print`).
 - Keyboard navigation (J/K/`/`) — the rail hints remain decorative.
 - Changes to the rail, session header, or turn-level page structure.
-- Changes to `highlight.css`, `terminal.css`, or `terminal_chrome.css` — they
-  are carried forward verbatim.
+- Changes to `highlight.css` or `terminal.css` — they are pipeline colour
+  palettes carried forward verbatim. (`terminal_chrome.css` is **in** scope:
+  it is folded into the primitive layer and deleted.)
 - Retuning the type scale, colour roles, padding, radii, or shadows. This
   refactor preserves the current visual identity pixel-for-pixel where
   practical.
-- A `.card--dark` primitive or `.ct-terminal` content-type class — the
-  terminal surface is owned by `.term` in `terminal_chrome.css`.
 - The retired `localCommandBlock` and standalone command-output block —
   superseded by `slashMerged`.
 
@@ -485,7 +511,8 @@ is the primary source for this work. It contains the full block inventory
 table, the eight duplication findings mapped to specific primitives, the
 proposed CSS snippets for each Layer 1 primitive, composition examples
 showing the correct HTML structure for key block types (including the
-terminal card with clamp inside `.term`), the special-case treatment for
+terminal card as `.card.card--dark` + `.ct-terminal`), the special-case
+treatment for
 conversation blocks and callouts, and the priority ranking of findings.
 Implementors should read it before beginning — this PRD describes outcomes;
 the research document describes the shape of the solution.
