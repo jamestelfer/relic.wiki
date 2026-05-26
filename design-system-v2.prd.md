@@ -55,12 +55,13 @@ then composes from those named primitives rather than re-specifying properties
 from raw tokens. The research document defines the exact primitive set and
 maps each primitive to the duplication finding it resolves.
 
-`terminal.css` and `highlight.css` are out of scope and carried forward
-verbatim. They are stable, scoped outputs of the ANSI and Chroma pipelines —
-colour-palette stylesheets keyed to classes that those pipelines emit
-(`.term-fg30`, `.chroma .k`, etc.). The primitive layer composes around them
-by providing content-type classes (`.ct-terminal`, `.ct-code`) that establish
-the context they expect.
+`terminal.css` and `highlight.css` are out of scope as colour palettes and
+are carried forward with one explicit exception: any legacy `.term` surface
+selector, `.term`-scoped override, or `.term`-referencing comment inherited
+from the old dark-surface implementation is removed. The remaining palette
+rules (`.term-fg30`, `.chroma .k`, etc.) are otherwise preserved. The
+primitive layer composes around them by providing content-type classes
+(`.ct-terminal`, `.ct-code`) that establish the context they expect.
 
 `terminal_chrome.css` is **in scope and folds into the primitive layer**. Its
 contents (`.term`, `.term .chrome`, `.term .chrome .dots`, `.term pre`) are
@@ -126,11 +127,13 @@ step.
    headings), and any block-specific rules that cannot be expressed through
    primitives alone.
 
-6. `highlight.css` and `terminal.css` shall be carried forward verbatim into
-   `design-system/upd/`; they are colour palettes for pipeline-emitted classes
-   and are out of scope for restructuring. `terminal_chrome.css` shall **not**
-   be carried forward — its rules are folded into the primitive layer and
-   the file is deleted.
+6. `highlight.css` and `terminal.css` shall be carried forward into
+   `design-system/upd/` as pipeline colour palettes, with one explicit
+   exception: any legacy `.term` surface selector, `.term`-scoped override,
+   or `.term`-referencing comment inherited from the old dark-surface
+   implementation shall be removed. `terminal_chrome.css` shall **not** be
+   carried forward — its rules are folded into the primitive layer and the
+   file is deleted.
 
 ### Card Anatomy
 
@@ -343,12 +346,14 @@ through primitive classes and Layer 0 variables.
 **`tokens.css` is a copy, not a symlink.** The new system is self-contained;
 it does not reference the parent `design-system/` directory.
 
-**`highlight.css` and `terminal.css` are copied verbatim.** They are colour
-palettes for pipeline-emitted classes (`.chroma .k`, `.term-fg30`, etc.) and
-are stable outputs of the Chroma and terminal-to-html pipelines. The new
-system supplies the contexts they expect: `.ct-code` for Chroma output, and
-`.ct-terminal` inside `.card--dark` for ANSI output (the `.card--dark`
-modifier provides the `color-scheme: dark` that `terminal.css`'s
+**`highlight.css` and `terminal.css` are carried forward as palette files,
+with one deliberate cleanup exception.** The palette rules for pipeline-emitted
+classes (`.chroma .k`, `.term-fg30`, etc.) remain intact, but any legacy
+`.term` surface selector, `.term`-scoped override, or `.term`-referencing
+comment inherited from the old dark-surface implementation is removed. The
+new system supplies the contexts those palette rules expect: `.ct-code` for
+Chroma output, and `.ct-terminal` inside `.card--dark` for ANSI output (the
+`.card--dark` modifier provides the `color-scheme: dark` that `terminal.css`'s
 `light-dark()` calls key off).
 
 **`terminal_chrome.css` is folded into the primitive layer and deleted.** Its
@@ -440,21 +445,24 @@ Done is:
 1. `design-system/upd/` contains exactly: `tokens.css`, `primitives.css`,
    `scaffold.css`, `compositions.css`, `highlight.css`, `terminal.css`,
    `components.html`, `transcript.html` — all files at the top level of the
-   directory (no subdirectories) so they can be published as a flat
-   multi-file gist and referenced by relative URL from the HTML files.
+   directory (no subdirectories) so they can be published as a single
+   directory via Dollop and referenced by relative URL from the HTML files.
    `terminal_chrome.css` is **not** present — its rules have been folded into
    the primitive layer.
 
-2. Publishing `components.html` together with all CSS files as a public gist
-   and opening the gisthost preview URL displays every structural family with
-   the canonical exemplar appearing before any specialisation, and shows the
-   HTML source for each entry.
+2. Publishing `design-system/upd/` via `dollop create --days 7
+   design-system/upd`, opening the resulting `components.html` URL, and
+   recording that URL in `.wiki-sync/design-system-v2.progress-1.md`
+   displays every structural family with the canonical exemplar appearing
+   before any specialisation, and shows the HTML source for each entry.
 
-3. Publishing `transcript.html` together with all CSS files as a public gist
-   and opening the gisthost preview URL renders a complete multi-turn
-   session. The page layout — rail, session header, turn grouping, footer —
-   is visually identical to `design-system/preview/render.html`. The
-   component HTML inside turns uses the new structure.
+3. Publishing `design-system/upd/` via `dollop create --days 7
+   design-system/upd`, opening the resulting `transcript.html` URL, and
+   recording that URL in `.wiki-sync/design-system-v2.progress-1.md`
+   renders a complete multi-turn session. The page layout — rail, session
+   header, turn grouping, footer — is visually identical to
+   `design-system/preview/render.html`. The component HTML inside turns uses
+   the new structure.
 
 4. With `prefers-color-scheme: dark` active in the browser, both files render
    correctly with dark surfaces throughout, and `.card.card--dark` cards
@@ -474,7 +482,8 @@ Done is:
    - `\[data-tool` in any `.css` file
    - `:has\(\.term\)` in any `.css` file
    - `:has\(\.result-card\)` in any `.css` file
-   - `\.term\b` in any `.css` file (the `.term` surface selector is deleted;
+   - `\.term\b` in any `.css` file (the legacy `.term` surface selector,
+     `.term`-scoped overrides, and `.term`-referencing comments are deleted;
      `terminal.css`'s `.term-fg*` / `.term-bg*` ANSI classes are unaffected)
    - `terminal_chrome\.css` in any file (the file is deleted)
    - Block-class selectors (`\.tool`, `\.assistant`, `\.user`, `\.thinking`,
@@ -495,8 +504,9 @@ Done is:
 - Print CSS (`@media print`).
 - Keyboard navigation (J/K/`/`) — the rail hints remain decorative.
 - Changes to the rail, session header, or turn-level page structure.
-- Changes to `highlight.css` or `terminal.css` — they are pipeline colour
-  palettes carried forward verbatim. (`terminal_chrome.css` is **in** scope:
+- Changes to `highlight.css` or `terminal.css` beyond the explicit cleanup
+  exception for legacy `.term` surface selectors, `.term`-scoped overrides,
+  and `.term`-referencing comments. (`terminal_chrome.css` is **in** scope:
   it is folded into the primitive layer and deleted.)
 - Retuning the type scale, colour roles, padding, radii, or shadows. This
   refactor preserves the current visual identity pixel-for-pixel where

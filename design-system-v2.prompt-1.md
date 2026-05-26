@@ -20,9 +20,9 @@ The PRD describes outcomes; the research doc describes the solution shape; the p
 
 ## Sign-off (per phase)
 
-1. Verify **every acceptance criterion** for the phase against the plan — observable criteria via the verification method the plan specifies (typically gisthost preview), structural criteria via grep / DOM inspection / file diff as the plan directs.
+1. Verify **every acceptance criterion** for the phase against the plan — observable criteria via the verification method the plan specifies (typically a Dollop-published URL recorded in progress), structural criteria via grep / DOM inspection / file diff as the plan directs.
 2. Run all structural and quality-gate checks the plan specifies for the phase.
-3. Mark the phase complete in `.wiki-sync/design-system-v2.progress-1.md` (check both boxes).
+3. Mark the phase complete in `.wiki-sync/design-system-v2.progress-1.md` (check both boxes) and update the visual verification URL fields the plan requires.
 4. Sync the wiki: `/wiki-sync design-system-v2`.
 5. Do not ask the user for sign-off — verification and recording is your responsibility.
 
@@ -34,5 +34,5 @@ If a phase completes with > 100k tokens in context, stop. Mark progress, run `/w
 
 - This is static HTML/CSS work — no Go toolchain, no `just` targets.
 - Use `bash` for file operations (copy, grep, diff).
-- Use `gh gist create --public` for visual verification when a phase produces or updates an HTML file (per the plan's verification steps).
+- Use `dollop create --days 7 design-system/upd` for visual verification when a phase produces or updates an HTML file, then record the resulting base URL and concrete artifact URL(s) in `.wiki-sync/design-system-v2.progress-1.md` (per the plan's verification steps).
 - Do not modify any file outside the output directory the plan specifies.

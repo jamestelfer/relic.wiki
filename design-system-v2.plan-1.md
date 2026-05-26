@@ -10,11 +10,11 @@ Durable decisions that apply across all phases:
 - **Output location**: `design-system/upd/` — entirely separate from `design-system/`. No files in the parent directory are modified.
 - **Source of truth for visual identity**: the existing `design-system/` directory — chiefly `internal/renderer/assets/component.css` (1483 lines), plus `colors_and_type.css`, `terminal_chrome.css`, and the preview HTML — is the source from which the deduplicated primitive layer is extracted. Every primitive in Layer 1 names a shape these stylesheets already produce; padding, type sizes, colours, radii, shadows, and spacing carry forward unchanged. Where the existing rules diverge (e.g. `.cs-body code` using the wrong background), the divergence is corrected to match the dominant pattern, not replaced with a new value. Agents implementing each phase read the relevant existing rules and absorb them into the matching primitive.
 - **CSS files**: exactly six — `tokens.css`, `primitives.css`, `scaffold.css`, `compositions.css`, `highlight.css`, `terminal.css`. No others. **`terminal_chrome.css` is not present**; its rules fold into the primitive layer.
-- **Flat directory — no `styles/` subdirectory**: all CSS files sit alongside the HTML files directly in `design-system/upd/`. This allows the full set to be published as a flat multi-file gist and referenced by simple relative URL (`<link href="tokens.css">`) from the HTML files.
-- **Visual verification via gist**: the environment is headless. After each phase that produces or updates an HTML file, publish the HTML + all CSS files as a public gist with `gh gist create --public` and view the result at the gisthost preview URL.
+- **Flat directory — no `styles/` subdirectory**: all CSS files sit alongside the HTML files directly in `design-system/upd/`. This allows the full set to be published as a single directory via Dollop and referenced by simple relative URL (`<link href="tokens.css">`) from the HTML files.
+- **Visual verification via Dollop**: the environment is headless. After each phase that produces or updates an HTML file, publish `design-system/upd/` with `dollop create --days 7 design-system/upd`, open the relevant HTML file under the returned directory URL, and record the published URL(s) in `.wiki-sync/design-system-v2.progress-1.md`.
 - **Layer boundary enforced by file**: `primitives.css` contains no block-specific selectors; `compositions.css` contains no raw token re-declarations (uses only primitive classes and Layer 0 variables).
 - **tokens.css is a copy**, not a symlink. Self-contained; does not reference `design-system/`.
-- **`highlight.css` and `terminal.css` are copied verbatim** from `internal/renderer/assets/`. They are colour palettes for classes the Chroma and terminal-to-html pipelines emit (`.chroma .k`, `.term-fg30`, etc.) and are not modified.
+- **`highlight.css` and `terminal.css` are carried forward as palette files** from `internal/renderer/assets/`, with one explicit exception: remove any legacy `.term` surface selector, `.term`-scoped override, or `.term`-referencing comment inherited from the old dark-surface implementation. The remaining palette rules (`.chroma .k`, `.term-fg30`, etc.) are otherwise preserved.
 - **`terminal_chrome.css` is deleted, not copied**. Its `.term`, `.term .chrome`, `.term .chrome .dots`, and `.term pre` rules are authored structural CSS that duplicate primitives. They are absorbed into `.card.card--dark`, `.card-chrome` (with a `.card--dark .card-chrome` override in `compositions.css`), `.window-dots`, and `.ct-terminal`.
 - **`.card--dark` is a colour-scheme modifier, not a structural variant**. It sets `color-scheme: dark` and pins surface/border/chrome tokens to their dark values regardless of page theme. The structure (`.card-chrome`, `.card-body`, `.clamp`, `.window-dots`) is identical to a light card.
 - **Disclosure chevron is a primitive responsibility**. `.disclosure > summary::after` supplies a right-aligned, CSS-drawn chevron that rotates on `[open]`. Compositions (Phase 6: thinking, compactSummary, rawBlock, slashMerged) must **not** add their own chevron span (`thinking-chevron`, `cs-chevron`, `ub-chevron`, `sm-chevron` are all retired). The summary content is the composition's responsibility; the chevron is not.
@@ -36,7 +36,7 @@ Durable decisions that apply across all phases:
 
 ## P0 baseline and standard quality gate
 
-This is a static design system. There is no build pipeline or test suite. Verification is structural (grep) and visual (gist + gisthost).
+This is a static design system. There is no build pipeline or test suite. Verification is structural (grep) and visual (Dollop-published directory URLs).
 
 **Structural checks** (run before Phase 1 and before each phase completion):
 
@@ -47,8 +47,9 @@ grep -r '\[data-tool' design-system/upd/ --include='*.css' && echo FAIL || echo 
 # No :has(.term) or :has(.result-card) workaround rules
 grep -rE ':has\(\.(term|result-card)\)' design-system/upd/ --include='*.css' && echo FAIL || echo PASS
 
-# No .term surface selector (the .term-fg* / .term-bg* ANSI classes in
-# terminal.css are different identifiers — they match \.term- with a hyphen)
+# No legacy .term surface selector, .term-scoped override, or .term comment.
+# The .term-fg* / .term-bg* ANSI classes are different identifiers — they
+# match \.term- with a hyphen and remain allowed.
 grep -rE '\.term([^-a-zA-Z0-9_]|$)' design-system/upd/ --include='*.css' && echo FAIL || echo PASS
 
 # No terminal_chrome.css file in the output directory
@@ -66,18 +67,22 @@ grep -E '\.(tool|assistant|user|thinking|hook|bash|image|task|error|raw|redacted
 **P0 baseline** (run before Phase 1):
 - [ ] `internal/renderer/assets/component.css` exists and is readable — primary source for the deduplicated primitive layer
 - [ ] `design-system/colors_and_type.css` exists and is readable — source for `tokens.css`
-- [ ] `internal/renderer/assets/highlight.css` exists and is readable — copied verbatim
-- [ ] `internal/renderer/assets/terminal.css` exists and is readable — copied verbatim
+- [ ] `internal/renderer/assets/highlight.css` exists and is readable — source palette, carried forward with the `.term` cleanup exception
+- [ ] `internal/renderer/assets/terminal.css` exists and is readable — source palette, carried forward with the `.term` cleanup exception
 - [ ] `design-system/preview/render.html` exists — page layout reference for `transcript.html`
 
-**Visual verification** (headless — publish as gist, view via gisthost):
+**Visual verification** (headless — publish via Dollop):
 ```sh
-# From repo root — publish HTML file(s) + all CSS as a public multi-file gist
-gh gist create --public design-system/upd/components.html design-system/upd/*.css
-# Output includes a gist URL; view at:
-# https://gisthost.github.io/?{gistID}/components.html
+# From repo root — publish the whole output directory and keep the link stable
+BASE_URL="$(dollop create --days 7 design-system/upd)"
+printf '%s\n' "$BASE_URL"
+# Then open the specific artifact:
+# ${BASE_URL%/}/components.html
+# ${BASE_URL%/}/transcript.html
+# Record the base URL and the concrete artifact URL(s) in
+# .wiki-sync/design-system-v2.progress-1.md
 ```
-Dark mode: enable `prefers-color-scheme: dark` via browser devtools on the gisthost page.
+Dark mode: enable `prefers-color-scheme: dark` via browser devtools on the published page.
 
 Re-run structural checks before marking each phase complete.
 
@@ -99,7 +104,7 @@ Establishes the six-file CSS structure and defines all Layer 1 primitives, inclu
 - `compositions.css` uses only primitive classes and Layer 0 variables — no raw token values inside primitive rule blocks.
 - No `[data-tool]` selector anywhere.
 - No `:has(.term)` or `:has(.result-card)` rules anywhere.
-- No `.term` surface selector. The `.term-fg*` / `.term-bg*` ANSI palette classes in the verbatim `terminal.css` are unaffected.
+- No legacy `.term` surface selector, `.term`-scoped override, or `.term`-referencing comment. The `.term-fg*` / `.term-bg*` ANSI palette classes in `terminal.css` are unaffected.
 - Icon tint classes defined: `icon--shell`, `icon--file-op`, `icon--file-edit`, `icon--web`, `icon--task` (and any others needed for full tool coverage).
 - Google Fonts `@import` in `tokens.css` only. No other external resource references.
 
@@ -113,15 +118,15 @@ Establishes the six-file CSS structure and defines all Layer 1 primitives, inclu
 
 ### End-to-end behaviour to implement
 
-`design-system/upd/` is created with all six CSS files at the top level. `tokens.css` contains all design tokens from `colors_and_type.css` including the Google Fonts import. `primitives.css` contains all Layer 1 structural building blocks including `.card--dark` and `.ct-terminal`. `scaffold.css` defines the block wrapper and role structure. `compositions.css` defines per-role colour variables, all semantic icon tint classes, and the `.card--dark` chrome/dots overrides. `highlight.css` and `terminal.css` are byte-for-byte copies from `internal/renderer/assets/`.
+`design-system/upd/` is created with all six CSS files at the top level. `tokens.css` contains all design tokens from `colors_and_type.css` including the Google Fonts import. `primitives.css` contains all Layer 1 structural building blocks including `.card--dark` and `.ct-terminal`. `scaffold.css` defines the block wrapper and role structure. `compositions.css` defines per-role colour variables, all semantic icon tint classes, and the `.card--dark` chrome/dots overrides. `highlight.css` and `terminal.css` are carried forward from `internal/renderer/assets/` with only the explicit `.term` cleanup exception applied.
 
 ### Acceptance criteria
 
 - [ ] `[structural]` `design-system/upd/` contains exactly: `tokens.css`, `primitives.css`, `scaffold.css`, `compositions.css`, `highlight.css`, `terminal.css` — no subdirectory, no other CSS files, no `terminal_chrome.css`.
-- [ ] `[structural]` `highlight.css` and `terminal.css` are identical to their counterparts in `internal/renderer/assets/` (diff produces no output).
+- [ ] `[structural]` `highlight.css` and `terminal.css` differ from their counterparts in `internal/renderer/assets/` only where required to remove legacy `.term` surface selectors, `.term`-scoped overrides, or `.term`-referencing comments.
 - [ ] `[structural]` No `[data-tool]` selector appears in any CSS file under `design-system/upd/`.
 - [ ] `[structural]` No `:has(.term)` or `:has(.result-card)` rule appears in any CSS file under `design-system/upd/`.
-- [ ] `[structural]` No `.term` surface selector exists in any authored CSS file. (`.term-fg*` and `.term-bg*` in the verbatim `terminal.css` are not surface selectors and are unaffected.)
+- [ ] `[structural]` No legacy `.term` surface selector, `.term`-scoped override, or `.term`-referencing comment exists in any CSS file under `design-system/upd/`. (`.term-fg*` and `.term-bg*` ANSI classes remain allowed.)
 - [ ] `[structural]` `.card--dark` rule sets `color-scheme: dark` and pins surface/border colour tokens to their dark values.
 - [ ] `[structural]` `.ct-terminal` is defined as a content-type class on `.card-body` (peer of `.ct-code` and `.ct-prose`).
 - [ ] `[structural]` `compositions.css` contains no raw token variable references matching `var(--(font|color|radius|shadow|leading|tracking)-)` outside the `.card--dark` overrides (which by intent compose Layer 0 tokens into a primitive variant).
@@ -131,7 +136,7 @@ Establishes the six-file CSS structure and defines all Layer 1 primitives, inclu
 
 ### Verification
 
-Run all structural grep checks from the quality gate — all must produce `PASS`. Diff `highlight.css` and `terminal.css` against their sources. No HTML file exists yet at this phase — no gist publish required.
+Run all structural grep checks from the quality gate — all must produce `PASS`. Diff `highlight.css` and `terminal.css` against their sources. No HTML file exists yet at this phase — no Dollop publish required.
 
 ### Replan triggers
 
@@ -182,11 +187,11 @@ Establishes one canonical exemplar per structural family — plus both light and
 
 ### End-to-end behaviour to implement
 
-`design-system/upd/components.html` is created, referencing all six CSS files by relative URL (e.g. `<link href="tokens.css">`). Published as a gist alongside the CSS files and viewed via gisthost, it shows six labelled exemplar entries. The card (light) and card (dark) are visually distinct (different surface, chrome, dot colours) but structurally identical. Dark mode toggle in devtools correctly inverts page surface, text, and borders; the card (dark) exemplar remains darker than the surrounding dark page surface. All five families are visually identifiable. Clamp toggle operates correctly on both light and dark cards. Disclosure toggle operates correctly with no secondary clamp inside.
+`design-system/upd/components.html` is created, referencing all six CSS files by relative URL (e.g. `<link href="tokens.css">`). Published via `dollop create --days 7 design-system/upd` and viewed at the resulting `components.html` URL, it shows six labelled exemplar entries. The card (light) and card (dark) are visually distinct (different surface, chrome, dot colours) but structurally identical. Dark mode toggle in devtools correctly inverts page surface, text, and borders; the card (dark) exemplar remains darker than the surrounding dark page surface. All five families are visually identifiable. Clamp toggle operates correctly on both light and dark cards. Disclosure toggle operates correctly with no secondary clamp inside.
 
 ### Acceptance criteria
 
-- [ ] `[observable]` `components.html` published as a gist and viewed via gisthost displays all six exemplar entries with no console errors.
+- [ ] `[observable]` `components.html`, published via Dollop and recorded in `.wiki-sync/design-system-v2.progress-1.md`, displays all six exemplar entries with no console errors.
 - [ ] `[observable]` In dark mode (devtools), all surfaces invert correctly; the card (dark) exemplar remains visually distinct from the surrounding dark page background (R18, R19).
 - [ ] `[observable]` ANSI content inside the card (dark) exemplar renders with the expected dark-mode `.term-fg*` colours in **both** page modes (light and dark) — the `.card--dark` modifier supplies `color-scheme: dark` to the terminal palette.
 - [ ] `[observable]` Clicking the clamp toggle on the card (light) exemplar expands the body; a short-content variant shows no toggle button (R13).
@@ -201,7 +206,7 @@ Establishes one canonical exemplar per structural family — plus both light and
 
 ### Verification
 
-Publish `components.html` + all CSS as a public gist (`gh gist create --public design-system/upd/components.html design-system/upd/*.css`). Open the gisthost preview URL. Toggle dark mode in devtools. Expand/collapse each clamped block and each disclosure. Inspect DOM to confirm clamp structure (chrome sibling of `.card-body.clamp`, not parent, in both card variants). Run all structural CSS checks.
+Publish `design-system/upd/` via `dollop create --days 7 design-system/upd`. Record the returned base URL and the concrete `components.html` URL in `.wiki-sync/design-system-v2.progress-1.md`. Open that URL. Toggle dark mode in devtools. Expand/collapse each clamped block and each disclosure. Inspect DOM to confirm clamp structure (chrome sibling of `.card-body.clamp`, not parent, in both card variants). Run all structural CSS checks.
 
 ### Regression watchpoints
 
@@ -248,7 +253,7 @@ All light card-family block types are added to `components.html` after the card 
 
 ### Acceptance criteria
 
-- [ ] `[observable]` All light card-family entries render via gisthost without visual breakage.
+- [ ] `[observable]` All light card-family entries render at the recorded Dollop `components.html` URL without visual breakage.
 - [ ] `[observable]` Non-terminal `toolResult` clamp expands cleanly; `.card-chrome` is visible at all times, never masked by the gradient (R11).
 - [ ] `[structural]` No `[data-tool]` attribute appears on any element in `components.html` (R21).
 - [ ] `[structural]` Each tool icon uses a semantic class from: `icon--shell`, `icon--file-op`, `icon--file-edit`, `icon--web`, `icon--task` (R20).
@@ -258,7 +263,7 @@ All light card-family block types are added to `components.html` after the card 
 
 ### Verification
 
-Publish updated `components.html` + all CSS as a gist. View via gisthost and scroll the card family section. Toggle dark mode. Grep for `[data-tool]` in `components.html` — must produce no output. Cross-reference entries against light-card rows in the block inventory table in the research doc.
+Republish `design-system/upd/` via `dollop create --days 7 design-system/upd`. Update the base URL and `components.html` URL in `.wiki-sync/design-system-v2.progress-1.md`. View that URL and scroll the card family section. Toggle dark mode. Grep for `[data-tool]` in `components.html` — must produce no output. Cross-reference entries against light-card rows in the block inventory table in the research doc.
 
 ### Regression watchpoints
 
@@ -302,7 +307,7 @@ The bash-path `toolResult` and `userBashResult` entries are added to `components
 
 ### Acceptance criteria
 
-- [ ] `[observable]` Both dark-card entries render via gisthost with the dark surface; `.card-chrome` is fully visible in both collapsed and expanded states (R10).
+- [ ] `[observable]` Both dark-card entries render at the recorded Dollop `components.html` URL with the dark surface; `.card-chrome` is fully visible in both collapsed and expanded states (R10).
 - [ ] `[observable]` In both light and dark page modes (devtools), the ANSI spans inside the `.ct-terminal` body resolve to their dark-palette colours — `.card--dark` propagates `color-scheme: dark` to the verbatim `terminal.css` palette.
 - [ ] `[observable]` In dark mode (devtools), the dark card remains visually distinct from the surrounding dark page (R19).
 - [ ] `[structural]` In every dark-card entry, `.card-body.clamp` is a sibling of `.card-chrome` inside `.card.card--dark`, never containing `.card-chrome` (R9, R10).
@@ -313,7 +318,7 @@ The bash-path `toolResult` and `userBashResult` entries are added to `components
 
 ### Verification
 
-Publish updated `components.html` + all CSS as a gist. View via gisthost. Expand and collapse each dark-card entry; `.card-chrome` must remain visible throughout. Toggle dark mode and inspect ANSI span colours. Inspect DOM: `.card-body.clamp` is always a sibling of `.card-chrome` inside `.card.card--dark`. Grep `components.html` for `\.term[^-]` and `terminal_chrome` — both must return zero matches.
+Republish `design-system/upd/` via `dollop create --days 7 design-system/upd`. Update the base URL and `components.html` URL in `.wiki-sync/design-system-v2.progress-1.md`. View that URL. Expand and collapse each dark-card entry; `.card-chrome` must remain visible throughout. Toggle dark mode and inspect ANSI span colours. Inspect DOM: `.card-body.clamp` is always a sibling of `.card-chrome` inside `.card.card--dark`. Grep `components.html` for `\.term[^-]` and `terminal_chrome` — both must return zero matches.
 
 ### Regression watchpoints
 
@@ -356,7 +361,7 @@ The non-exemplar conversation member is added to `components.html` after the con
 
 ### Acceptance criteria
 
-- [ ] `[observable]` The conversation specialisation renders via gisthost with a visually distinct role colour from the exemplar.
+- [ ] `[observable]` The conversation specialisation renders at the recorded Dollop `components.html` URL with a visually distinct role colour from the exemplar.
 - [ ] `[structural]` No inner `.card` div in any conversation entry — `article.block.conversation` is the card surface.
 - [ ] `[structural]` No `localCommand` entry appears anywhere in `components.html` (R24).
 - [ ] `[structural]` The conversation specialisation appears after the conversation exemplar (R26).
@@ -364,7 +369,7 @@ The non-exemplar conversation member is added to `components.html` after the con
 
 ### Verification
 
-Publish updated `components.html` + all CSS as a gist. View via gisthost and inspect the conversation section. Verify DOM: no `.card` child inside `.block.conversation`. Grep `components.html` for `localCommand` and `local-command` — both must return zero matches. Cross-reference against conversation-family rows in the block inventory.
+Republish `design-system/upd/` via `dollop create --days 7 design-system/upd`. Update the base URL and `components.html` URL in `.wiki-sync/design-system-v2.progress-1.md`. View that URL and inspect the conversation section. Verify DOM: no `.card` child inside `.block.conversation`. Grep `components.html` for `localCommand` and `local-command` — both must return zero matches. Cross-reference against conversation-family rows in the block inventory.
 
 ### Replan triggers
 
@@ -405,14 +410,14 @@ Disclosure is the family where the clamp/disclosure orthogonality requirement (R
 ### Acceptance criteria
 
 - [ ] `[structural]` No `.card-body.clamp` appears inside any disclosure entry (R12).
-- [ ] `[observable]` `compactionSummary`, `rawBlock`, and `slashMerged` open/close correctly as `<details>` elements when viewed via gisthost.
+- [ ] `[observable]` `compactionSummary`, `rawBlock`, and `slashMerged` open/close correctly as `<details>` elements at the recorded Dollop `components.html` URL.
 - [ ] `[structural]` All disclosure entries appear after the disclosure exemplar (R26).
 - [ ] `[structural]` `slashMerged` is the sole slash-command representative; no other slash-command block type appears anywhere in `components.html` (R24).
 - [ ] `[structural]` Each entry includes an HTML source block (R27).
 
 ### Verification
 
-Publish updated `components.html` + all CSS as a gist. View via gisthost. Open/close each disclosure entry. Inspect DOM — no `.clamp` class inside any `<details>`. Cross-reference against disclosure-family rows in the block inventory.
+Republish `design-system/upd/` via `dollop create --days 7 design-system/upd`. Update the base URL and `components.html` URL in `.wiki-sync/design-system-v2.progress-1.md`. View that URL. Open/close each disclosure entry. Inspect DOM — no `.clamp` class inside any `<details>`. Cross-reference against disclosure-family rows in the block inventory.
 
 ### Replan triggers
 
@@ -459,7 +464,7 @@ All remaining callout members (`redactedThinking`, `apiError`, `system (cmd_outp
 
 - [ ] `[structural]` Cross-referencing `components.html` against the block inventory table in the research doc finds no missing block types (R25).
 - [ ] `[observable]` Callout entries render with visually distinct treatments — sunk vs error vs default — all distinguishable from one another.
-- [ ] `[observable]` `teammateMessage` clamp toggle operates correctly within the meta-bar structure when viewed via gisthost.
+- [ ] `[observable]` `teammateMessage` clamp toggle operates correctly within the meta-bar structure at the recorded Dollop `components.html` URL.
 - [ ] `[structural]` No `.card` element inside any callout entry.
 - [ ] `[structural]` All callout entries appear after the callout exemplar; all meta-bar entries appear after the `hookInjection` exemplar (R26).
 - [ ] `[structural]` Each entry includes an HTML source block (R27).
@@ -467,7 +472,7 @@ All remaining callout members (`redactedThinking`, `apiError`, `system (cmd_outp
 
 ### Verification
 
-Side-by-side: block inventory table from research doc vs `components.html` entries. Every row in the inventory must have a matching entry (with `localCommand` explicitly absent). Run all structural CSS checks. Publish final `components.html` + all CSS as a gist and view via gisthost — full scroll with no visual breaks.
+Side-by-side: block inventory table from research doc vs `components.html` entries. Every row in the inventory must have a matching entry (with `localCommand` explicitly absent). Run all structural CSS checks. Republish `design-system/upd/` via `dollop create --days 7 design-system/upd`, update the base URL and `components.html` URL in `.wiki-sync/design-system-v2.progress-1.md`, and do a full scroll of that published page with no visual breaks.
 
 ### Regression watchpoints
 
@@ -496,7 +501,7 @@ The updated SKILL.md must not reference any v1-only class (`.tool-card`, `.term`
 
 **EARS requirements**: R28, R29
 
-**Carry-forward**: Full `components.html` must be complete and verified, and `SKILL.md` rewritten, before starting. Re-run all structural checks.
+**Carry-forward**: Full `components.html` must be complete, visually verified at a recorded Dollop URL in `.wiki-sync/design-system-v2.progress-1.md`, and `SKILL.md` rewritten, before starting. Re-run all structural checks. Do not start `transcript.html` work until the catalogue is visually correct and nailed down.
 
 ### Why this phase exists
 
@@ -521,11 +526,11 @@ Delivers the second HTML artifact: a complete, realistic session render that exe
 
 ### End-to-end behaviour to implement
 
-`design-system/upd/transcript.html` is created, referencing all six CSS files by relative URL. Published as a gist alongside the CSS files and viewed via gisthost, it shows a multi-turn session with: human turns (conversation), assistant turns with tool calls (light card family, multiple tool variants), at least one bash result (dark card), at least one thinking block (disclosure), at least one error or callout, at least one meta-bar strip. The page chrome — rail, session header, footer — is visually identical to `render.html`. Clamp and disclosure toggles operate correctly throughout, in both light and dark cards.
+`design-system/upd/transcript.html` is created, referencing all six CSS files by relative URL. Published via `dollop create --days 7 design-system/upd` and viewed at the resulting `transcript.html` URL, it shows a multi-turn session with: human turns (conversation), assistant turns with tool calls (light card family, multiple tool variants), at least one bash result (dark card), at least one thinking block (disclosure), at least one error or callout, at least one meta-bar strip. The page chrome — rail, session header, footer — is visually identical to `render.html`. Clamp and disclosure toggles operate correctly throughout, in both light and dark cards.
 
 ### Acceptance criteria
 
-- [ ] `[observable]` `transcript.html` published as a gist and viewed via gisthost renders a full session with no console errors.
+- [ ] `[observable]` `transcript.html`, published via Dollop and recorded in `.wiki-sync/design-system-v2.progress-1.md`, renders a full session with no console errors.
 - [ ] `[observable]` Page layout — rail, session header, turn grouping, footer — is visually identical to `design-system/preview/render.html` when viewed side-by-side.
 - [ ] `[observable]` In dark mode (devtools), all surfaces invert correctly; dark cards remain distinct (R18, R19).
 - [ ] `[observable]` Clamp toggles operate on all clamped blocks (light and dark cards); short-content blocks show no toggle.
@@ -540,7 +545,7 @@ Delivers the second HTML artifact: a complete, realistic session render that exe
 
 ### Verification
 
-Publish `transcript.html` + all CSS as a gist (`gh gist create --public design-system/upd/transcript.html design-system/upd/*.css`). View via gisthost. Open `render.html` locally for side-by-side layout comparison. Toggle dark mode. Exercise all interactive elements (clamp on both light and dark cards, disclosure). Grep for `[data-tool]`, `.closest(".clamp")`, `:has(.term)`, `:has(.result-card)`, `terminal_chrome`, and `localCommand` in `transcript.html` — all must be empty. Cross-reference session content against family checklist.
+Republish `design-system/upd/` via `dollop create --days 7 design-system/upd`. Update the base URL and `transcript.html` URL in `.wiki-sync/design-system-v2.progress-1.md`. Open that URL. Open `render.html` locally for side-by-side layout comparison. Toggle dark mode. Exercise all interactive elements (clamp on both light and dark cards, disclosure). Grep for `[data-tool]`, `.closest(".clamp")`, `:has(.term)`, `:has(.result-card)`, `terminal_chrome`, and `localCommand` in `transcript.html` — all must be empty. Cross-reference session content against family checklist.
 
 ### Regression watchpoints
 
@@ -562,7 +567,7 @@ Publish `transcript.html` + all CSS as a gist (`gh gist create --public design-s
 | R3 | 1 | `primitives.css` defines all named Layer 1 building blocks including `.card--dark` and `.ct-terminal` |
 | R4 | 1 | `scaffold.css` defines `article.block`, `.role`, turn layout |
 | R5 | 1 | `compositions.css` defines role colours, icon tints, `.card--dark` overrides |
-| R6 | 1 | `highlight.css` and `terminal.css` copied verbatim; `terminal_chrome.css` deleted |
+| R6 | 1 | `highlight.css` and `terminal.css` carried forward with the explicit legacy `.term` cleanup exception; `terminal_chrome.css` deleted |
 | R7 | 2, 3, 4 | `.card` is sole elevated surface (light and dark via `.card--dark`) |
 | R8 | 2 | `.card-chrome` carries eyebrow voice; dark override in compositions.css |
 | R9 | 2, 3, 4 | Clamp on `.card-body` only — never wraps card |
